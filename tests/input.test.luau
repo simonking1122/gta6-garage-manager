@@ -134,7 +134,7 @@ H.run({
         end
     end,
     hints = function()
-        H.eq(Input.HINT_PAD, "D-pad move · X select · Y back")
+        H.eq(Input.HINT_PAD, "D-pad move · Square/X select · Triangle/Y back")
         H.eq(Input.HINT_KEYS, "Arrows move · Enter select · Backspace back")
     end,
 })

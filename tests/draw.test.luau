@@ -8,7 +8,22 @@ local function near(a: number, b: number, msg: string?)
     end
 end
 
+
 H.run({
+    glass_local_has_four_corners = function()
+        H.eq(#Draw.GLASS_LOCAL, 4)
+        -- top-left, top-right, bottom-right, bottom-left: x across the glass, z up it
+        H.truthy(Draw.GLASS_LOCAL[1][1] < 0 and Draw.GLASS_LOCAL[1][3] > 0)
+        H.truthy(Draw.GLASS_LOCAL[3][1] > 0 and Draw.GLASS_LOCAL[3][3] < 0)
+    end,
+    quad_from_points_scales_to_pixels = function()
+        local q = Draw.quad_from_points({ { 0.5, 0.2 }, { 0.7, 0.2 }, { 0.7, 0.8 }, { 0.5, 0.8 } }, 1000, 500)
+        H.eq(q, { 500, 100, 700, 100, 700, 400, 500, 400 })
+    end,
+    quad_from_points_refuses_missing_corner = function()
+        H.eq(Draw.quad_from_points({ { 0.5, 0.2 }, nil, { 0.7, 0.8 }, { 0.5, 0.8 } }, 1000, 500), nil)
+        H.eq(Draw.quad_from_points({ { 0.5, 0.2 }, { 0.7, 0.2 }, { 0.7, 0.8 } }, 1000, 500), nil)
+    end,
     aspect_key = function()
         H.eq(Draw.aspect_key(1920, 1080), "16:9")
         H.eq(Draw.aspect_key(3440, 1440), "21:9")
@@ -62,7 +77,7 @@ H.run({
             return (utf8.len(s) or #s) * 7
         end
         H.eq(Draw.fit("short", 100, measure), "short")
-        H.eq(Draw.fit("a quite long garage name here", 100, measure), "a quite long …")
+        H.eq(Draw.fit("a quite long garage name here", 100, measure), "a quite lon...")
     end,
     at_maps_page_to_quad = function()
         local q = { 100, 100, 300, 100, 300, 500, 100, 500 }

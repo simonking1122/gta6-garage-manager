@@ -38,7 +38,7 @@ foreach ($font in @("segoeui.ttf", "segoeuib.ttf")) {
     }
 }
 
-foreach ($old in @("garage_probe.luau", "garages_input_probe.luau")) {
+foreach ($old in @("garage_probe.luau", "garages_input_probe.luau", "garages_phone_probe.luau")) {
     $probe = Join-Path $GameScripts $old
     if (Test-Path $probe) {
         Remove-Item $probe -Force

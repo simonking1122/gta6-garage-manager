@@ -11,7 +11,7 @@ export type Quad = { number } -- x1,y1 (left top), x2,y2 (right top), x3,y3 (rig
 
 local BASE: { [string]: { number } } = {
     ["16:9"] = { 0.4117, 0.1736, 0.5969, 0.1889, 0.5453, 0.8236, 0.3578, 0.7778 },
-    ["16:9:car"] = { 0.5781, 0.2181, 0.7820, 0.2069, 0.7906, 0.8597, 0.5773, 0.8458 },
+    ["16:9:car"] = { 0.5781, 0.2181, 0.7820, 0.2069, 0.7906, 0.8597, 0.5773, 0.8624 }, -- bottom left from Simon's 21:9 screenshot 2026-12-18
     ["16:9:lucia"] = { 0.4945, 0.1125, 0.7047, 0.1278, 0.6531, 0.8236, 0.4359, 0.7736 },
     ["16:9:lucia:car"] = { 0.5586, 0.2278, 0.7680, 0.2083, 0.7812, 0.8750, 0.5633, 0.8667 },
 }
@@ -23,6 +23,31 @@ Draw.ROW_TOP = 150
 Draw.ROW_LEFT = 32
 Draw.ROW_W = 448
 Draw.FOOT = 60
+
+-- The glass corners in the handset prop's own metres (x across the glass, y out of it, z up it):
+-- top-left, top-right, bottom-right, bottom-left. Solved from Simon's in-car screenshot of
+-- 2026-12-18 against the probe's origin and 5 cm axis markers.
+Draw.GLASS_LOCAL = {
+    { -0.037, 0, 0.078 },
+    { 0.039, 0, 0.079 },
+    { 0.040, 0, -0.063 },
+    { -0.037, 0, -0.064 },
+}
+
+-- Four projected corners (normalised screen x, y, in GLASS_LOCAL order) to a pixel quad; nil when
+-- any corner is missing.
+function Draw.quad_from_points(points: { { number }? }, vw: number, vh: number): Quad?
+    local q = {}
+    for i = 1, 4 do
+        local p = points[i]
+        if p == nil or #p < 2 then
+            return nil
+        end
+        q[2 * i - 1] = p[1] * vw
+        q[2 * i] = p[2] * vh
+    end
+    return q
+end
 
 function Draw.aspect_key(vw: number, vh: number): string
     if vh <= 0 then
@@ -106,10 +131,11 @@ function Draw.fit(text: string, width: number, measure: (string) -> number): str
         return text
     end
     local out = text
-    while #out > 1 and measure(out .. " …") > width do
+    -- ASCII only: the overlay's font atlas has no glyph for an ellipsis
+    while #out > 1 and measure(out .. "...") > width do
         out = string.sub(out, 1, #out - 1)
     end
-    return out .. " …"
+    return out .. "..."
 end
 
 -- Fills the quad with level bands (the overlay draws axis-aligned rects only).
@@ -156,7 +182,8 @@ export type RenderOpts = {
 
 local BG = { 0.09, 0.10, 0.14 }
 local ROW = { 0.16, 0.18, 0.24 }
-local SEL = { 0.95, 0.62, 0.20 }
+local SEL = { 0.96, 0.96, 0.96 } -- the chosen row: light, dark ink on it (an orange drew as pure red on the overlay)
+local ACCENT = { 0.98, 0.72, 0.30 }
 local TEXT = { 0.97, 0.96, 0.95 }
 local MUTED = { 0.70, 0.70, 0.74 }
 local INK = { 0.08, 0.07, 0.09 }
@@ -197,7 +224,7 @@ function Draw.render(ui: any, o: RenderOpts): number
     end
     local ax, ay = Draw.at(q, Draw.ROW_LEFT, Draw.ROW_TOP - 14)
     local bx, by = Draw.at(q, Draw.ROW_LEFT + Draw.ROW_W, Draw.ROW_TOP - 14)
-    ui.draw_line(ax, ay, bx, by, SEL[1], SEL[2], SEL[3], 1, math.max(1.5, 3 * s))
+    ui.draw_line(ax, ay, bx, by, ACCENT[1], ACCENT[2], ACCENT[3], 1, math.max(1.5, 3 * s))
 
     local first, last, scroll = Draw.page(#o.rows, o.selected, o.scroll, m.rows_visible)
     local step = Draw.ROW_H + 8
@@ -212,7 +239,7 @@ function Draw.render(ui: any, o: RenderOpts): number
             local alpha = if row.kind == "info" then 0.6 else 1
             ui.draw_line(x1, y1, x2, y2, c[1], c[2], c[3], alpha, Draw.ROW_H * s)
         end
-        local label_c = if chosen then INK else (if row.kind == "header" then SEL else TEXT)
+        local label_c = if chosen then INK else (if row.kind == "header" then ACCENT else TEXT)
         local f = if chosen then row_bold_f else row_f
         local lx, ly = Draw.at(q, Draw.ROW_LEFT + 14, py + 8)
         local label_w = (Draw.ROW_W - 28) * s
@@ -225,7 +252,7 @@ function Draw.render(ui: any, o: RenderOpts): number
     end
     if #o.rows > m.rows_visible then
         local sx, sy = Draw.at(q, Draw.ROW_LEFT + Draw.ROW_W - 90, Draw.ROW_TOP - 44)
-        text(ui, sx, sy, string.format("%d–%d of %d", first, last, #o.rows), MUTED, detail_f)
+        text(ui, sx, sy, string.format("%d-%d of %d", first, last, #o.rows), MUTED, detail_f)
     end
     local hx, hy = Draw.at(q, Draw.ROW_LEFT + 8, Draw.PAGE_H - Draw.FOOT + 10)
     text(ui, hx, hy, o.hint, MUTED, hint_f)

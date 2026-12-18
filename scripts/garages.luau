@@ -241,7 +241,7 @@ end
 local tile_id: number? = nil
 local tile_asked_at = -100
 local tile_asks = 0
-local TILE_RETRY_S = 5
+local TILE_RETRY_S = 20
 local TILE_MAX_ASKS = 12
 
 local function ask_tile()
@@ -448,16 +448,23 @@ vise.on_tick(function(dt: number)
         end
     end
 
-    -- where the glass is, re-checked every half second (the handset moves between on foot and at the wheel)
-    if clock - quad_at > 0.5 then
+    -- where the glass is: the handset prop projected each tick, the measured quad when no prop is in hand
+    local vw, vh = vise.ui.viewport_size()
+    local points = native:phone_points(Draw.GLASS_LOCAL)
+    local tracked = if points then Draw.quad_from_points(points, vw, vh) else nil
+    if tracked then
+        quad = tracked
+        if quad_key ~= "prop" then
+            quad_key = "prop"
+            log:log("glass: following the handset prop (window %dx%d)", vw, vh)
+        end
+    elseif clock - quad_at > 0.5 then
         quad_at = clock
-        local vw, vh = vise.ui.viewport_size()
         local key = native:glass_key(Draw.aspect_key(vw, vh))
         if key ~= quad_key then
             quad_key = key
             quad = Draw.quad_for(key, vw, vh)
-            local q = quad :: Draw.Quad
-            log:log("glass: window %dx%d key %s quad %.0f,%.0f %.0f,%.0f %.0f,%.0f %.0f,%.0f", vw, vh, key, q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8])
+            log:log("glass: no handset prop in hand; measured quad %s (window %dx%d)", key, vw, vh)
         end
     end
 

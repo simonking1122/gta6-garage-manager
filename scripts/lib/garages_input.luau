@@ -26,7 +26,7 @@ export type Input = {
     settle: (self: Input) -> (),
 }
 
-Input.HINT_PAD = "D-pad move · X select · Y back"
+Input.HINT_PAD = "D-pad move · Square/X select · Triangle/Y back"
 Input.HINT_KEYS = "Arrows move · Enter select · Backspace back"
 
 Input.HOLD_OFF = { 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6 }
