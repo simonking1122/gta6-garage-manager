@@ -49,6 +49,23 @@ function Draw.quad_from_points(points: { { number }? }, vw: number, vh: number):
     return q
 end
 
+-- The quad eased toward the new one: the projection jitters by fractions of a pixel from frame to
+-- frame, and bands redrawn at every jitter shimmer. A jump past `snap` pixels is a new pose and is
+-- taken whole.
+function Draw.smooth(prev: Quad?, new: Quad, k: number, snap: number): Quad
+    if prev == nil then
+        return new
+    end
+    local out = {}
+    for i = 1, 8 do
+        if math.abs(new[i] - prev[i]) > snap then
+            return new
+        end
+        out[i] = prev[i] + (new[i] - prev[i]) * k
+    end
+    return out
+end
+
 function Draw.aspect_key(vw: number, vh: number): string
     if vh <= 0 then
         return "16:9"
@@ -242,11 +259,12 @@ function Draw.render(ui: any, o: RenderOpts): number
         local py = Draw.ROW_TOP + (i - first) * step
         local chosen = i == o.selected and row.kind ~= "info" and row.kind ~= "header"
         if row.kind ~= "header" then
-            local x1, y1 = Draw.at(q, Draw.ROW_LEFT, py + Draw.ROW_H / 2)
-            local x2, y2 = Draw.at(q, Draw.ROW_LEFT + Draw.ROW_W, py + Draw.ROW_H / 2)
+            -- level, like the text (which can only draw level): the row and its words agree
+            local x1, y1 = Draw.at(q, Draw.ROW_LEFT, py)
+            local x2, _ = Draw.at(q, Draw.ROW_LEFT + Draw.ROW_W, py)
             local c = if chosen then SEL else ROW
             local alpha = if row.kind == "info" then 0.6 else 1
-            ui.draw_line(x1, y1, x2, y2, c[1], c[2], c[3], alpha, Draw.ROW_H * s)
+            ui.draw_rect(x1, y1, x2 - x1, Draw.ROW_H * s, c[1], c[2], c[3], alpha, 6 * s)
         end
         local label_c = if chosen then INK else (if row.kind == "header" then ACCENT else TEXT)
         local f = if chosen then row_bold_f else row_f

@@ -389,9 +389,14 @@ local GARAGE_CAPACITY: { [number]: number } = {
     [0xFB904456] = 3,
 }
 
+-- where a garage's door is, for a waypoint (tools/catalog_overrides.json "locations")
+local LOCATIONS: { [number]: { x: number, y: number, z: number } } = {
+}
+
 Catalog.CARS = CARS
 Catalog.PROPERTIES = PROPERTIES
 Catalog.GARAGE_CAPACITY = GARAGE_CAPACITY
+Catalog.LOCATIONS = LOCATIONS
 
 function Catalog.car_name(item: number): string
     return CARS[item] or string.format("Car %08X", item)
@@ -411,6 +416,10 @@ end
 function Catalog.property_kind(id: number): string
     local p = PROPERTIES[id]
     return if p ~= nil then p.kind else "unknown"
+end
+
+function Catalog.location(id: number): { x: number, y: number, z: number }?
+    return LOCATIONS[id]
 end
 
 return Catalog

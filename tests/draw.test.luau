@@ -10,6 +10,19 @@ end
 
 
 H.run({
+    smooth_follows_slowly_and_snaps_on_a_jump = function()
+        local prev = { 0, 0, 100, 0, 100, 200, 0, 200 }
+        local new = { 4, 0, 104, 0, 104, 200, 4, 200 }
+        local q = Draw.smooth(prev, new, 0.25, 40)
+        near(q[1], 1)
+        near(q[3], 101)
+        near(q[2], 0)
+        -- a jump past the snap distance is a new pose: take it whole
+        local far = { 300, 0, 400, 0, 400, 200, 300, 200 }
+        H.eq(Draw.smooth(prev, far, 0.25, 40), far)
+        -- nothing to smooth from
+        H.eq(Draw.smooth(nil, new, 0.25, 40), new)
+    end,
     glass_local_has_four_corners = function()
         H.eq(#Draw.GLASS_LOCAL, 4)
         -- top-left, top-right, bottom-right, bottom-left: x across the glass, z up it

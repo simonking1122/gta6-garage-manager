@@ -2,5 +2,6 @@
   "properties": {
     "0x72254FB4": { "name": "Thompson Court Garage", "kind": "garage" }
   },
-  "cars": {}
+  "cars": {},
+  "locations": {}
 }

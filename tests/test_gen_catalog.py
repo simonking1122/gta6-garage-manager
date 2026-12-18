@@ -33,6 +33,15 @@ def main():
         json.dump({"properties": {"0x00000001": {"name": 'Quo"te\\Back', "kind": "garage"}},
                    "cars": {"0x00000002": 'Car "X"'}}, f)
     text2 = generate(tmp)
+    assert "local LOCATIONS: { [number]: { x: number, y: number, z: number } } = {" in text2, "locations table"
+
+    # a location override becomes a row and Catalog.location finds it
+    tmp3 = os.path.join(tempfile.mkdtemp(), "ov3.json")
+    with open(tmp3, "w", encoding="utf-8") as f:
+        json.dump({"properties": {}, "cars": {}, "locations": {"0x1D2920C4": [-1001.5, 1070.25, 6.1]}}, f)
+    text3 = generate(tmp3)
+    assert "[0x1D2920C4] = { x = -1001.5, y = 1070.25, z = 6.1 }," in text3, "location row"
+    assert "function Catalog.location(id: number)" in text3, "location accessor"
     assert '[0x00000001] = { name = "Quo\\"te\\\\Back", kind = "garage" }' in text2, "property escaping"
     assert '[0x00000002] = "Car \\"X\\""' in text2, "car escaping"
     print("test_gen_catalog: ok")

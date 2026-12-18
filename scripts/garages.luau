@@ -79,6 +79,33 @@ local prop_why: string? = nil
 -- The glass corners in the handset prop's metres: the drawer's defaults, or the set saved by the
 -- calibration below (numpad, while the app is up): NUMPAD5 cycles the corner, 4/6 move it across,
 -- 8/2 up and down the glass, 7/9 out of and into the glass, NUMPAD0 saves and prints, NUMPAD1 resets.
+-- Garage door locations for waypoints: the catalog's, then what was saved in game (storage
+-- "locations", keyed by the property id as text).
+local locations: { [string]: { x: number, y: number, z: number } } = {}
+do
+    local saved = vise.storage.get("locations")
+    if type(saved) == "table" then
+        for k, v in pairs(saved :: { [string]: any }) do
+            if type(v) == "table" and type(v.x) == "number" and type(v.y) == "number" and type(v.z) == "number" then
+                locations[k] = { x = v.x, y = v.y, z = v.z }
+            end
+        end
+    end
+end
+
+local function location_of(g: any): { x: number, y: number, z: number }?
+    local key = string.format("%08X", g.property)
+    return locations[key] or Catalog.location(g.property)
+end
+
+local function tip(text: string)
+    local g = vise.gameui
+    if type(g) == "table" and g.available() then
+        pcall(g.notice, "tip", "", text, nil, 4)
+    end
+    log:log("%s", text)
+end
+
 local glass_local: { { number } } = {}
 do
     local saved = vise.storage.get("glass_local")
@@ -171,7 +198,7 @@ local function render()
             show(Screens.garages(m, actions))
         end
     elseif screen == "garage" and cur_garage ~= nil then
-        show(Screens.garage(cur_garage, actions))
+        show(Screens.garage(cur_garage, actions, location_of(cur_garage)))
     elseif screen == "car" and cur_car ~= nil and cur_garage ~= nil then
         show(Screens.car(cur_car, cur_garage, actions))
     elseif screen == "move_to" and m ~= nil and cur_car ~= nil and cur_garage ~= nil then
@@ -286,6 +313,30 @@ actions = {
         request_read()
         screen = "garages"
         model = nil
+        render()
+    end,
+    set_waypoint = function(g)
+        local at = location_of(g)
+        if at == nil then
+            tip("No location saved for " .. tostring(g.name))
+            return
+        end
+        if native:set_waypoint(at.x, at.y, at.z) then
+            tip("Waypoint set: " .. tostring(g.name))
+            app.visible = false
+        else
+            tip("The game refused the waypoint")
+        end
+    end,
+    save_location = function(g)
+        local x, y, z = native:player_coords()
+        if x == nil or y == nil or z == nil then
+            tip("Could not read where you are")
+            return
+        end
+        locations[string.format("%08X", g.property)] = { x = x, y = y, z = z }
+        vise.storage.set("locations", locations)
+        tip(string.format("Location saved for %s (%.1f, %.1f, %.1f)", tostring(g.name), x, y, z))
         render()
     end,
 }
@@ -574,7 +625,7 @@ vise.on_tick(function(dt: number)
         log:log("glass: %s", why)
     end
     if tracked then
-        quad = tracked
+        quad = Draw.smooth(if quad_key == "prop" then quad else nil, tracked, 0.35, 40)
         if quad_key ~= "prop" then
             quad_key = "prop"
             log:log("glass: following the handset prop (window %dx%d)", vw, vh)

@@ -16,6 +16,8 @@ H.run({
     impound_kind = function() H.eq(Catalog.property_kind(0xDF585731), "impound") end,
     unnamed_known_kind = function() H.eq(Catalog.property_kind(0x4B6DC92F), "garage") end,
     unknown_kind = function() H.eq(Catalog.property_kind(0x00000099), "unknown") end,
+    location_absent = function() H.eq(Catalog.location(0x00000099), nil) end,
+    locations_table_exists = function() H.eq(type(Catalog.LOCATIONS), "table") end,
     capacities = function()
         H.eq(Catalog.GARAGE_CAPACITY[0xB614395B], 1)
         H.eq(Catalog.GARAGE_CAPACITY[0x87D55CDE], 2)
