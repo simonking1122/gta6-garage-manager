@@ -1,0 +1,403 @@
+--!strict
+-- Garages: a phone app that lists every owned base-game garage with its cars and moves a car
+-- to a free spot in another garage through the game's own inventory natives.
+-- Stage 1 (base-game garages). Natives run only inside vise.on_tick.
+
+local Log = require("garages_log")
+local Native = require("garages_native")
+local Catalog = require("garages_catalog")
+local Tree = require("garages_tree")
+local Move = require("garages_move")
+local Screens = require("garages_screens")
+local PhoneApp = require("phone_app")
+local GameUI = require("game_ui")
+
+local OUTDOOR_MOVES_ENABLED = false
+local READ_STALE_S = 10
+local RECHECK_S = { 0.5, 2.0 }
+local CHARACTERS = { lucia = 0xD058819F, jason = 0x072B3FF4 }
+local TICKS_BEFORE_READ = 2 -- collection natives are left alone for the first ticks after the phone opens
+
+local log = Log.new(vise.log)
+local native = Native.new(vise, log)
+
+type Garage = Tree.Garage
+type Car = Tree.Car
+type Spot = Tree.Spot
+type Model = Tree.Model
+
+-- state -------------------------------------------------------------------------------------
+
+local clock = 0.0
+local model: Model? = nil
+local inventories: { number } = {}
+local collector: Tree.Collector? = nil
+local reading = false
+local read_requested = false
+local screen: string = "garages" -- garages | garage | car | move_to | confirm | result
+local cur_garage: Garage? = nil
+local cur_car: Car? = nil
+local cur_target: Garage? = nil
+local cur_spot: Spot? = nil
+local phone_was_open = false
+local ticks_open = 0
+
+-- an in-flight move: rechecks at clock >= at[i]
+type Pending = { car: Car, from: Garage, to: Garage, inv: number, at: { number }, i: number }
+local pending: Pending? = nil
+local move_then_read = false
+
+local app: PhoneApp.AppInstance
+
+local actions: Screens.Actions
+
+local function show(rows: { any })
+    app:set_rows(rows :: any)
+end
+
+local function render()
+    local m = model
+    if screen == "garages" then
+        if m == nil then
+            show(Screens.loading())
+        else
+            show(Screens.garages(m, actions))
+        end
+    elseif screen == "garage" and cur_garage ~= nil then
+        show(Screens.garage(cur_garage, actions))
+    elseif screen == "car" and cur_car ~= nil and cur_garage ~= nil then
+        show(Screens.car(cur_car, cur_garage, actions))
+    elseif screen == "move_to" and m ~= nil and cur_car ~= nil and cur_garage ~= nil then
+        show(Screens.move_to_for(cur_car, m, cur_garage, OUTDOOR_MOVES_ENABLED, actions))
+    elseif screen == "confirm" and cur_car ~= nil and cur_garage ~= nil and cur_target ~= nil and cur_spot ~= nil then
+        show(Screens.confirm(cur_car, cur_garage, cur_target, cur_spot, actions))
+    elseif screen ~= "result" then
+        screen = "garages"
+        render()
+    end
+end
+
+local function show_result(state: Screens.ResultState, detail: string?)
+    screen = "result"
+    show(Screens.result(state, detail, actions))
+end
+
+local function request_read()
+    read_requested = true
+end
+
+-- Re-point the current garage/car at the rows of a fresh model; drop what is gone.
+local function rebind(m: Model)
+    if cur_garage ~= nil then
+        local found: Garage? = nil
+        for _, g in ipairs(m.garages) do
+            if g.guid == cur_garage.guid then
+                found = g
+            end
+        end
+        cur_garage = found
+    end
+    if cur_car ~= nil then
+        local car, g = Tree.find_car(m, cur_car.guid)
+        cur_car = car
+        if g ~= nil then
+            cur_garage = g
+        end
+    end
+    if cur_target ~= nil then
+        local found: Garage? = nil
+        for _, g in ipairs(m.garages) do
+            if g.guid == cur_target.guid then
+                found = g
+            end
+        end
+        cur_target = found
+        cur_spot = if found ~= nil then Tree.free_spot(found) else nil
+    end
+end
+
+-- actions -------------------------------------------------------------------------------------
+
+actions = {
+    open_garage = function(g)
+        cur_garage = g
+        screen = "garage"
+        render()
+    end,
+    open_car = function(c, g)
+        cur_car = c
+        cur_garage = g
+        screen = "car"
+        render()
+    end,
+    open_move_to = function(c, g)
+        cur_car = c
+        cur_garage = g
+        screen = "move_to"
+        render()
+    end,
+    confirm = function(c, from, to, spot)
+        cur_car = c
+        cur_garage = from
+        cur_target = to
+        cur_spot = spot
+        screen = "confirm"
+        render()
+    end,
+    do_move = function()
+        if pending ~= nil or move_then_read then
+            return
+        end
+        local m = model
+        if m == nil or m.read_at == nil or clock - (m.read_at :: number) > READ_STALE_S then
+            -- stale: read first, then come back here
+            move_then_read = true
+            show_result("moving", nil)
+            request_read()
+            return
+        end
+        move_then_read = false
+        local car, from, to, spot = cur_car, cur_garage, cur_target, cur_spot
+        if car == nil or from == nil or to == nil or spot == nil then
+            show_result("refused", "nothing selected")
+            return
+        end
+        -- do the move on the next tick, where natives are allowed; mark it so the tick picks it up
+        screen = "result"
+        show(Screens.result("moving", nil, actions))
+        pending = { car = car, from = from, to = to, inv = car.inv or Tree.INV_LUCIA, at = {}, i = 0 }
+    end,
+    cancel = function()
+        screen = "car"
+        render()
+    end,
+    back = function()
+        screen = "garages"
+        render()
+    end,
+    refresh = function()
+        request_read()
+        screen = "garages"
+        model = nil
+        render()
+    end,
+}
+
+local function on_back()
+    if screen == "garages" then
+        app.visible = false
+    elseif screen == "garage" then
+        screen = "garages"
+    elseif screen == "car" then
+        screen = "garage"
+    elseif screen == "move_to" then
+        screen = "car"
+    elseif screen == "confirm" then
+        screen = "move_to"
+    elseif screen == "result" then
+        if pending ~= nil then
+            return -- wait for the move to settle
+        end
+        screen = "garages"
+    end
+    render()
+end
+
+app = PhoneApp.create_app({ id = "garages", title = "Garages", rows = Screens.loading(), on_back = on_back })
+
+local function open_app()
+    app.visible = true
+    screen = "garages"
+    ticks_open = 0
+    if model == nil then
+        request_read()
+    end
+    render()
+end
+
+local tile_id, tile_err = PhoneApp.register_home({ id = "garages", label = "Garages", icon_path = "garages/icon.png", on_open = function()
+    open_app()
+end })
+if tile_id == nil then
+    log:log("phone tile not registered: %s", tostring(tile_err))
+end
+
+-- the read ----------------------------------------------------------------------------------
+
+local function resolve_inventories()
+    inventories = {}
+    for _, hash in ipairs({ CHARACTERS.lucia, CHARACTERS.jason }) do
+        local inv = native:inventory_of(hash)
+        if inv ~= nil then
+            inventories[#inventories + 1] = inv
+        end
+    end
+end
+
+local function start_read()
+    if #inventories == 0 then
+        resolve_inventories()
+    end
+    if #inventories == 0 then
+        log:log("read: no inventories yet")
+        return
+    end
+    collector = Tree.collector(native, inventories, Tree.default_slots(vise.joaat))
+    reading = true
+    read_requested = false
+end
+
+local function finish_read()
+    local c = collector
+    if c == nil then
+        return
+    end
+    local m = Tree.build(c:rows(), Catalog, vise.joaat)
+    m.read_at = clock
+    model = m
+    rebind(m)
+    reading = false
+    collector = nil
+    local outdoor = 0
+    for _, g in ipairs(m.garages) do
+        if g.kind == "outdoor" then
+            outdoor += 1
+        end
+    end
+    log:log("read: %d rows, %d garages (%d outdoor), %d cars, %d loose", #c:rows(), #m.garages, outdoor, m.cars, #m.loose)
+    if move_then_read then
+        move_then_read = false
+        -- re-check the spot after the fresh read, then move
+        if cur_target ~= nil and cur_spot ~= nil and cur_spot.car == nil then
+            actions.do_move()
+        else
+            show_result("refused", "the spot is no longer free")
+        end
+        return
+    end
+    render()
+end
+
+local function abort_read(why: string)
+    if reading then
+        log:log("read: dropped (%s)", why)
+    end
+    reading = false
+    collector = nil
+end
+
+-- the move ----------------------------------------------------------------------------------
+
+local function start_move(p: Pending)
+    local spot = cur_spot
+    if spot == nil then
+        pending = nil
+        show_result("refused", "no spot")
+        return
+    end
+    local sitting = native:player_vehicle_guid()
+    if sitting ~= nil and sitting == p.car.guid then
+        pending = nil
+        log:log("move: refused: the player is sitting in %s", p.car.guid)
+        show_result("refused", "you are sitting in it")
+        return
+    end
+    log:log("move: made with the player at an unknown distance from both garages")
+    local res = Move.request(native, log, p.inv, p.car, p.to, spot, { outdoor_enabled = OUTDOOR_MOVES_ENABLED })
+    if not res.ok then
+        pending = nil
+        show_result("refused", res.reason or "unknown")
+        return
+    end
+    for i, dt in ipairs(RECHECK_S) do
+        p.at[i] = clock + dt
+    end
+    p.i = 1
+end
+
+local function tick_move(p: Pending)
+    if p.i == 0 then
+        start_move(p)
+        return
+    end
+    local at = p.at[p.i]
+    if at == nil or clock < at then
+        return
+    end
+    local outcome = Move.outcome(native, p.inv, p.car, p.to)
+    log:log("move: recheck %d: %s", p.i, outcome)
+    if outcome == "moved" or p.i >= #RECHECK_S then
+        pending = nil
+        if outcome == "elsewhere" or outcome == "missing" then
+            local row = native:item_by_guid(p.inv, p.car.guid)
+            show_result(outcome, if row ~= nil then "parent " .. row.parent else "guid " .. p.car.guid)
+        else
+            show_result(outcome, nil)
+        end
+        cur_car = nil
+        cur_target = nil
+        cur_spot = nil
+        request_read()
+        return
+    end
+    p.i += 1
+end
+
+-- tick ----------------------------------------------------------------------------------------
+
+vise.on_tick(function(dt: number)
+    clock += dt
+    log:flush()
+    GameUI.update()
+    if not vise.native.available() then
+        return
+    end
+
+    local phone_open = vise.gameui ~= nil and vise.gameui.available() and vise.gameui.phone.is_open() == true
+    if phone_was_open and not phone_open and app.visible then
+        app.visible = false
+        abort_read("phone closed")
+        if pending == nil then
+            screen = "garages"
+        end
+    end
+    phone_was_open = phone_open
+
+    local p = pending
+    if p ~= nil then
+        tick_move(p)
+    end
+
+    if not app.visible then
+        if pending == nil and read_requested and not reading then
+            -- a read requested after a move while the app is closed: do it quietly next open
+            return
+        end
+        return
+    end
+    ticks_open += 1
+
+    if read_requested and not reading and ticks_open >= TICKS_BEFORE_READ then
+        start_read()
+    end
+    local c = collector
+    if reading and c ~= nil then
+        if c:step() then
+            finish_read()
+        end
+    end
+
+    app:handle_input()
+end)
+
+vise.ui.on_hud(function()
+    if app.visible then
+        app:draw()
+    end
+end)
+
+vise.on_unload(function()
+    log:drain()
+end)
+
+log:log("loaded (outdoor moves %s)", if OUTDOOR_MOVES_ENABLED then "on" else "off")
