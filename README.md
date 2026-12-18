@@ -28,11 +28,51 @@ Triangle/Y or Backspace goes back. Cross/Circle (A/B) are the phone's own accept
 holds those off so the home grid stays still, and the game then reports them as not pressed, so the
 twins on Square and Triangle drive the app (docs/superpowers/checks has the probe findings). With the
 app open, the numpad calibrates the page to the handset's glass: 5 picks a corner, 4/6 8/2 7/9 move
-it, 0 saves (VISE storage) and prints the values, 1 resets to the defaults. Garages, then a garage's spots, then a car, then "Move to…", then a confirm screen. The
+it, 0 saves (VISE storage) and prints the values, 1 resets to the defaults.
+
+Screens: garages, then a garage's spots, then a car, then "Move to…", then a confirm screen. The
 move is applied by the game asynchronously; the result screen re-checks after 0.5 s and 2 s.
 Outdoor bays are listed but moves into them stay off until one supervised test passes
 (`OUTDOOR_MOVES_ENABLED` at the top of `scripts/garages.luau`). The in-game checklist and its
 results live in `docs/superpowers/checks/`.
+
+## Back up your saves first
+
+The move writes the game's own inventory through its own natives, and the game saves it with your
+next save. Before the first use, copy the saves folder somewhere safe:
+
+```powershell
+Copy-Item -Recurse C:\Games\GTAVI\vodka-home\data\7952987A\saves C:\Games\GTAVI\vodka-home\saves-backup-$(Get-Date -Format yyyyMMdd)
+```
+
+(The folder under `data\` is your profile id; yours may differ.) The backup taken before the first
+in-game move on 2026-12-18 is `C:\Games\GTAVI\vodka-home\saves-backup-20261218-before-garage-move\`.
+
+## Known limits (stage 1)
+
+- Built for game build 1.0.2.1. The move request carries a pointer into the game's code (rva
+  `0x5EFF19E`, checked against known bytes before every move); a game update turns that check into a
+  refusal, never a write, until the rvas are refreshed in `scripts/lib/garages_move.luau`.
+- Both characters see every car. Which character owns a car is in the save but not yet read from
+  the item struct.
+- Homestead's own parking is not known to the app. Moving a car Homestead has registered may
+  desync its reservation; stage 2 will read Homestead's bays.
+- Property names come from a catalog (Save Garage's tables plus `tools/catalog_overrides.json`);
+  the game's own label natives take pointers the app does not fabricate
+  (`docs/superpowers/checks/2026-12-property-names.md`). An unknown garage shows as
+  "Garage (n spots)".
+- Outdoor bays are listed; moves into them stay off until the supervised test passes.
+- The controller's Cross/Circle cannot be read while the phone's own controls are held off, so
+  Square/Triangle select and back. VISE's own pad layer would read them raw, but it reports no pad on
+  the development machine.
+
+## Next stages
+
+- **Stage 2, Homestead:** its bays are coordinates in `mods\Homestead\parking.tsv`, its
+  reservations TSVs Luau cannot read; a move into a bay is a different operation (place the car in
+  the world), to be designed with what stage 1 learned about live entities.
+- **Stage 3, own garages:** new properties need the game's property and garage items (stage 1 knows
+  their shapes); whether `_INVENTORY_ADD_ITEM`-style natives can create them is unknown.
 
 ## Tests
 
