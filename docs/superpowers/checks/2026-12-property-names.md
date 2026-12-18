@@ -11,7 +11,7 @@ What was tried (`scripts/name_probe.luau`, throwaway, deleted): for every proper
 
 Outcome: `_GET_PROPERTY_LABEL_HASH` takes a pointer, not a hash. Every call faulted in the game's
 image (`EXCEPTION_ACCESS_VIOLATION reading 0x00000000DF585731`, the hash itself read as an address)
-and the game stopped ticking. VISE's trampoline caught the faults, but the run was over. The text
+and the game stopped ticking, then died (only the launcher process was left). VISE's trampoline logged the faults, but the run was over. The text
 label route was never reached.
 
 Decision: the catalog stays the source of names. The one-spot garage 0x4B6DC92F keeps the fallback
