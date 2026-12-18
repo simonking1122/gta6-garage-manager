@@ -93,7 +93,7 @@ H.run({
         H.eq(g.spots[4].car.name, "'32 Hustler")
         H.eq(g.spots[4].slot, H.joaat("slotid_vehicle_3"))
         H.eq(g.spots[1].slot, 0x2255FA35)
-        H.eq(g.property, 0x4B6DC92F)
+        H.eq(g.property, 0xBA1CA319)
     end,
     targets_indoor_only = function()
         local m = model()
@@ -123,7 +123,7 @@ H.run({
         local m = model()
         local car, g = Tree.find_car(m, F.PREFIX .. "AAAA0002")
         H.eq((car :: any).item, 0xCA1CB05D)
-        H.eq((g :: any).property, 0x4B6DC92F)
+        H.eq((g :: any).property, 0xBA1CA319)
         H.eq((car :: any).inv, 0xC0000002)
         local none = Tree.find_car(m, "00000000-00000000-00000000-00000000")
         H.eq(none, nil)

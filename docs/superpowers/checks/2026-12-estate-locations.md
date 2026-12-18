@@ -50,12 +50,19 @@ The shipped script calls no estate native: the positions are data, fixed for bui
 
 | Real-estate record | Lots | Owned by Simon | Candidates |
 |---|---|---|---|
-| 42185437 NE 15th Street Garage | 2 parking spots at -348.79, 1708.18, 2.84 | yes | a two-spot garage: BB1C2BF6 (Stockyard) or 1D285CDB (Ocean Beach) |
-| C00677C7 Store n' Bolt | 1 at -2924.00, 4213.85, 22.62 | yes | 4B6DC92F (the unnamed one-spot garage), 6A1E2FA5 (Southside Storage) or another unnamed one |
 | 667C948F Big House Storage Inc, 23901020 Y Hotel, 4FDF20E8 Jason's Keys House | no parking lots in the first 7 | no | |
 | 0C91DAF5, 299521C5, 85091AD9, D831FCBC, F4B14CD5 | 1 each | no | no text label seen in a save |
 
-The driver now logs every garage it reads with its property id (`read: garage ...`), so the two owned
-ones can be settled by elimination from Simon's own list.
+## Settled by elimination
+
+The driver logs every garage it reads with its property id (`read: garage ...`). Simon's list left
+two owned properties without a location, BB1C2BF6 (two spots) and 4B6DC92F (one spot), and two
+owned records without a property: 42185437 NE 15th Street Garage (two parking spots at -348.79,
+1708.18, 2.84) and C00677C7 Store n' Bolt (one at -2924.00, 4213.85, 22.62). The spot counts pair
+them: BB1C2BF6 is NE 15th Street Garage (Save Garage called it "Stockyard garage" after its
+resource name `property_stockyard_garage`), 4B6DC92F is Store n' Bolt. Both now carry the game's
+name and a location in the overrides.
+
+Simon confirmed in game that the waypoint lands on the garage (Del Rio Boulevard, 7th Ave).
 
 Raw probe output: `docs/superpowers/checks/data/2026-12-18-estate-probe3.txt`, `...probe4.txt`.

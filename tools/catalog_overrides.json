@@ -3,6 +3,14 @@
     "0x72254FB4": {
       "name": "Thompson Court Garage",
       "kind": "garage"
+    },
+    "0xBB1C2BF6": {
+      "name": "NE 15th Street Garage",
+      "kind": "garage"
+    },
+    "0x4B6DC92F": {
+      "name": "Store n' Bolt",
+      "kind": "garage"
     }
   },
   "cars": {},
@@ -86,6 +94,16 @@
       -485.16,
       1209.66,
       2.88
+    ],
+    "0xBB1C2BF6": [
+      -348.79,
+      1708.18,
+      2.84
+    ],
+    "0x4B6DC92F": [
+      -2924.0,
+      4213.85,
+      22.62
     ]
   },
   "_locations_note": "Vehicle lot 0 of the game's real-estate record for each property (MISC::_GET_REAL_ESTATE_LOTS, build 1.0.2.1). See docs/superpowers/checks/2026-12-estate-locations.md."

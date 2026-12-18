@@ -1,6 +1,6 @@
 --!strict
 -- Item rows copied from the 2026-12-18 probe of Simon's save (garage_probe v2/v4 in vise.log),
--- plus an invented 4-spot garage under the unnamed property 4B6DC92F.
+-- plus an invented 4-spot garage under the unnamed property BA1CA319.
 
 local H = require("../harness")
 
@@ -36,8 +36,8 @@ local rows: { Row } = {
     row(P .. "3066FCDC", 0x46E1135F, P .. "3066FCDB", SLOT_GARAGE, 0),
     -- '95 Cheetah under an uncollected root: loose
     row("80000000-00000000-895E2E5B-EBF39F89", 0xE318F7DF, P .. "3066FC99", SPOT[0], 44, 1),
-    -- Invented 4-spot garage under the unnamed property 4B6DC92F, Hustler in spot 3
-    row(P .. "AAAA00FF", 0x4B6DC92F, P .. "3066FC9C", SLOT_PROPERTY, 1),
+    -- Invented 4-spot garage under the unnamed property BA1CA319, Hustler in spot 3
+    row(P .. "AAAA00FF", 0xBA1CA319, P .. "3066FC9C", SLOT_PROPERTY, 1),
     row(P .. "AAAA0000", 0xFE11E285, P .. "AAAA00FF", SLOT_CONTAINER, 1),
     row(P .. "AAAA0001", 0x12345678, P .. "AAAA0000", SLOT_GARAGE, 1),
     row(P .. "AAAA0002", 0xCA1CB05D, P .. "AAAA0001", SPOT[3], 21),
