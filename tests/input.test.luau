@@ -4,8 +4,14 @@ local Input = require("./_stage/garages_input")
 
 -- A fake game: which control hashes and keys are down now, and which hashes were held off this tick.
 local function fake()
-    local f: any = { controls = {}, keys = {}, held = {} }
+    local f: any = { controls = {}, keys = {}, held = {}, pad = {}, pad_seen = false }
     f.env = {
+        pad_down = function(name: string): boolean
+            return f.pad[name] == true
+        end,
+        pad_connected = function(): boolean
+            return f.pad_seen
+        end,
         control_pressed = function(hash: number): boolean
             return f.controls[hash] == true
         end,
@@ -29,6 +35,33 @@ local function has(list: { number }, v: number): boolean
 end
 
 H.run({
+    raw_pad_cross_selects_circle_backs_under_hold = function()
+        local f = fake()
+        local input = Input.new(f.env)
+        f.pad.CROSS = true
+        H.eq(input:poll(0.016), "accept")
+        f.pad.CROSS = false
+        input:poll(0.5)
+        f.pad.CIRCLE = true
+        H.eq(input:poll(0.016), "back")
+        f.pad.CIRCLE = false
+        input:poll(0.5)
+        f.pad.A = true
+        H.eq(input:poll(0.016), "accept")
+        f.pad.A = false
+        input:poll(0.5)
+        f.pad.B = true
+        H.eq(input:poll(0.016), "back")
+        input:hold()
+        H.eq(#f.held, 6)
+    end,
+    hint_names_cross_when_vise_sees_the_pad = function()
+        local f = fake()
+        local input = Input.new(f.env)
+        H.eq(input:hint_pad(), Input.HINT_PAD)
+        f.pad_seen = true
+        H.eq(input:hint_pad(), Input.HINT_PAD_MENU)
+    end,
     menu_scheme_reads_cross_and_circle_and_holds_nothing = function()
         local f = fake()
         local input = Input.new(f.env, "menu")

@@ -32,27 +32,25 @@ local input_env = {
     hold_off = function(hash: number)
         native:hold_off(hash)
     end,
+    pad_down = function(name: string): boolean
+        local ok, v = pcall(vise.input.pad_is_down, name)
+        return ok and v == true
+    end,
+    pad_connected = function(): boolean
+        local ok, v = pcall(vise.input.pad_connected)
+        return ok and v == true
+    end,
 }
 local input = Input.new(input_env)
-local OVERLAY_TOKEN = 1
 
--- Claims VISE's overlay over the phone home while the app is up. When the claim takes, the home grid
--- is meant to ignore its own controls, so the MENU family (Cross/A, Circle/B) can be read directly;
--- otherwise the family is held off and its readable twins drive the app.
-local function claim_overlay(on: boolean): boolean
-    local g = vise.gameui
-    if type(g) ~= "table" or not g.available() or type(g.phone.overlay_set) ~= "function" then
-        return false
-    end
-    local ok, r, err = pcall(g.phone.overlay_set, OVERLAY_TOKEN, on, "garages")
-    if not ok or r ~= true then
-        if on then
-            log:log("overlay claim refused (%s); holding the phone's controls off instead", tostring(if ok then err else r))
-        end
-        return false
-    end
-    return true
+local function pad_report(): string
+    local ok, r = pcall(function()
+        return string.format("pad %s backend %s type %s name %s", tostring(vise.input.pad_connected()),
+            tostring(vise.input.pad_backend()), tostring(vise.input.pad_type()), tostring(vise.input.pad_name()))
+    end)
+    return if ok then r else "pad: " .. tostring(r)
 end
+
 
 type Garage = Tree.Garage
 type Car = Tree.Car
@@ -225,7 +223,6 @@ actions = {
 local function on_back()
     if screen == "garages" then
         app.visible = false
-        claim_overlay(false)
     elseif screen == "garage" then
         screen = "garages"
     elseif screen == "car" then
@@ -249,9 +246,15 @@ local function open_app()
     app.visible = true
     screen = "garages"
     ticks_open = 0
-    local scheme: Input.Scheme = if claim_overlay(true) then "menu" else "hold"
-    input = Input.new(input_env, scheme)
-    log:log("input scheme %s", scheme)
+    log:log("open: %s", pad_report())
+    do
+        local g = vise.gameui
+        local ok, st = pcall(g.phone.screen_state)
+        if ok and type(st) == "table" then
+            log:log("open: focus %s app %s home_active %s overlay %s", tostring(st.focused_app_kind), tostring(st.focused_app_id),
+                tostring(st.home_active), tostring(st.overlay_token))
+        end
+    end
     input:settle()
     if model == nil then
         request_read()
@@ -434,9 +437,27 @@ vise.on_tick(function(dt: number)
     end
 
     local phone_open = native:phone_up()
+    -- another app on the glass (a stock one, or another script's): ours gets out of its way
+    if app.visible and phone_open then
+        local g = vise.gameui
+        if type(g) == "table" and type(g.phone.screen_state) == "function" then
+            local ok, st = pcall(g.phone.screen_state)
+            if ok and type(st) == "table" then
+                local kind = st.focused_app_kind
+                local other = kind == "stock_app" or kind == "native_overlay" or (kind == "vise_app" and st.focused_app_id ~= tile_id)
+                if other then
+                    log:log("hidden: the phone shows %s (app %s)", tostring(kind), tostring(st.focused_app_id))
+                    app.visible = false
+                    abort_read("another app opened")
+                    if pending == nil then
+                        screen = "garages"
+                    end
+                end
+            end
+        end
+    end
     if phone_was_open and not phone_open and app.visible then
         app.visible = false
-        claim_overlay(false)
         abort_read("phone closed")
         if pending == nil then
             screen = "garages"
@@ -549,4 +570,4 @@ vise.on_unload(function()
     log:drain()
 end)
 
-log:log("loaded (outdoor moves %s)", if OUTDOOR_MOVES_ENABLED then "on" else "off")
+log:log("loaded (outdoor moves %s; %s)", if OUTDOOR_MOVES_ENABLED then "on" else "off", pad_report())

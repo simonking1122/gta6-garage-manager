@@ -16,6 +16,9 @@ export type Env = {
     control_pressed: (hash: number) -> boolean,
     key_down: (name: string) -> boolean,
     hold_off: (hash: number) -> (),
+    -- VISE's own pad layer (SDL3 / XInput), read raw: unaffected by the game's hold-off
+    pad_down: (name: string) -> boolean,
+    pad_connected: () -> boolean,
 }
 
 export type Action = "up" | "down" | "accept" | "back"
@@ -58,6 +61,13 @@ local KEYS: { [string]: { string } } = {
     accept = { "ENTER" },
     back = { "BACKSPACE" },
 }
+-- VISE pad button names (PlayStation and Xbox spellings both answer)
+local PAD: { [string]: { string } } = {
+    up = { "DPAD_UP" },
+    down = { "DPAD_DOWN" },
+    accept = { "CROSS", "A" },
+    back = { "CIRCLE", "B" },
+}
 local ORDER = { "accept", "back", "up", "down" }
 local REPEATS: { [string]: boolean } = { up = true, down = true }
 
@@ -86,6 +96,11 @@ local function down(self: Impl, action: string): boolean
     end
     for _, k in ipairs(KEYS[action]) do
         if self.env.key_down(k) then
+            return true
+        end
+    end
+    for _, b in ipairs(PAD[action]) do
+        if self.env.pad_down(b) then
             return true
         end
     end
@@ -141,7 +156,7 @@ function Mt.hold(self: Impl)
 end
 
 function Mt.hint_pad(self: Impl): string
-    return if self.scheme == "menu" then Input.HINT_PAD_MENU else Input.HINT_PAD
+    return if self.scheme == "menu" or self.env.pad_connected() then Input.HINT_PAD_MENU else Input.HINT_PAD
 end
 
 -- Takes what is held now as already pressed: the press that opened the app is not a select.
