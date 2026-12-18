@@ -20,3 +20,7 @@ Decision: the catalog stays the source of names. The one-spot garage 0x4B6DC92F 
 Not tried, for a later pass with a disassembler rather than guesses: `_GET_PROPERTY_INFO` (likely a
 struct out-pointer), `_GET_REAL_ESTATE_HASHES "->u64"` (array pointer, readable with `vise.memory.read`),
 and the localized-text natives (`u64` handles).
+
+Later the same day: 0x4B6DC92F is "Store n' Bolt". The game's names turned out to be reachable after
+all, through the real-estate records, whose hashes are text keys named in Save Garage's label table.
+See `2026-12-estate-locations.md`.
