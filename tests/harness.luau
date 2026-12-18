@@ -122,7 +122,7 @@ function H.run(cases: { [string]: () -> () })
     end
     print(string.format("%d passed, %d failed", #names - failed, failed))
     if failed > 0 then
-        os.exit(1)
+        error(string.format("%d test(s) failed", failed), 0)
     end
 end
 
