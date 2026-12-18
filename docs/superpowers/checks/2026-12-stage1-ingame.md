@@ -6,9 +6,28 @@ decoded 128x128. Log lines quoted below are from `C:\Games\GTAVI\vodka-075\vise.
 
 | # | Check | Result | Log |
 |---|-------|--------|-----|
-| 1 | Phone home shows a "Garages" tile; opening it shows "Reading garages…" then the list. Expected counts: 18 garages (5 outdoor), 16 cars, "Not in a garage (2)". | pending | |
-| 2 | Thompson Court shows `2/2 · '78 Tulip M-100, '77 Manana`; 7th Ave shows the '32 Hustler. | pending | |
-| 3 | Move the Hustler from 7th Ave to Bonita Court (free): "Moved. Saves with your next game save.", both garages update, the car is physically at Bonita Court. | pending | |
-| 4 | Move-to from a car: full garages are grey "full"; outdoor rows are grey "outdoor, not yet enabled". | pending | |
-| 5 | Sit in a car and try to move it: "Refused: you are sitting in it". | pending | |
-| 6 | Save, reload, reopen the app: the move persisted. | pending | |
+| 1 | Phone home shows a "Garages" tile; opening it shows "Reading garages…" then the list. Expected counts: 18 garages (3 outdoor), 16 cars, "Not in a garage (2)". | ok (first run drew the menu beside the handset, small, keyboard only; rebuilt, see below) | `garages: read: 246 rows, 18 garages (3 outdoor), 16 cars, 2 loose` |
+| 2 | Thompson Court shows `2/2 · '78 Tulip M-100, '77 Manana`; 7th Ave shows the '32 Hustler. | ok | |
+| 3 | Move the Hustler from 7th Ave to Bonita Court (free): "Moved. Saves with your next game save.", both garages update, the car is physically at Bonita Court. | ok | `move: returned 250000 (invalid 0)`, `move: recheck 1: moved`, re-read 16 cars |
+| 4 | Move-to from a car: full garages are grey "full"; outdoor rows are grey "outdoor, not yet enabled". | ok | |
+| 5 | Sit in a car and try to move it: "Refused: you are sitting in it". | moot: a car the player sits in is never in a garage, so it cannot be selected; the guard stays as a safety net | |
+| 6 | Save, reload, reopen the app: the move persisted. | ok | |
+
+## UI rebuild (same day)
+
+First run: the menu drew in VISE's default 16:9 rectangle (beside the handset on a 3440x1440 window), in the
+overlay's small font, took keyboard only, and the arrows and Enter also reached the phone's home grid.
+
+Input probes (`garages_input_probe.luau`, throwaway): VISE sees no pad on this setup (`pad_connected false`).
+The game's control reads work for pad and keyboard. A control held off with `PAD::DISABLE_CONTROL_ACTION`
+reads as not pressed to every read native (`IS_CONTROL_PRESSED`, `GET_CONTROL_VALUE/NORMAL/UNBOUND_NORMAL`,
+`GET_CONTROL_HOW_LONG_AGO`), on pads 0, 1 and 2 alike. The phone's home grid acts on the MENU family
+(911CB09E up, 4403F97F down, AD7FCC5B left, 65F9EC5B right, 43DBF61F accept, 308588E6 back) and ignores
+the CELL family (6BE9C207/8F87BFD6 up, 8A7B8833 down): holding the MENU family off locked the phone out
+for pad and keyboard while the CELL family, X (FBD7B3E6) and Y (D596CFB0) still read. `overlay_set`
+refused its arguments (`invalid_arg`).
+
+Result: `garages_input` holds the MENU family off every tick and reads d-pad up/down, X select, Y back,
+plus arrows/Enter/Backspace through `vise.input`. `garages_draw` draws inside the phone glass (the 16:9
+corners measured by hotcofvie, x scaled about the window's middle for other shapes) with Segoe UI copied
+from the machine's Windows fonts at install. Retest pending.

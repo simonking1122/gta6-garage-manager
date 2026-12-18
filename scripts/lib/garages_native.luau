@@ -16,6 +16,11 @@ export type Native = {
     mem_read: (self: Native, addr: number, n: number) -> buffer?,
     move_item: (self: Native, inv: number, req: buffer) -> number?,
     player_vehicle_guid: (self: Native) -> string?,
+    control_pressed: (self: Native, hash: number) -> boolean,
+    hold_off: (self: Native, hash: number) -> (),
+    key_down: (self: Native, name: string) -> boolean,
+    phone_up: (self: Native) -> boolean,
+    glass_key: (self: Native, aspect: string) -> string,
 }
 
 type Impl = {
@@ -126,6 +131,51 @@ function Mt.player_vehicle_guid(self: Impl): string?
         return nil
     end
     return guid
+end
+
+function Mt.control_pressed(self: Impl, hash: number): boolean
+    return call(self, "PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, hash) == true
+end
+
+-- Holds a control off for this frame on the player pad and the frontend pad.
+function Mt.hold_off(self: Impl, hash: number)
+    call(self, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, hash, true)
+    call(self, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 2, hash, true)
+end
+
+function Mt.key_down(self: Impl, name: string): boolean
+    local ok, v = pcall(self.vise.input.is_down, name)
+    return ok and v == true
+end
+
+-- The phone is in the player's hand: VISE's is_open() stays true while the home object exists,
+-- so the ped's phone task or active phone decides.
+function Mt.phone_up(self: Impl): boolean
+    local g = self.vise.gameui
+    if type(g) ~= "table" or not g.available() or g.phone.is_open() ~= true then
+        return false
+    end
+    local ped = call(self, "PLAYER::PLAYER_PED_ID", "->h")
+    if ped == nil then
+        return true
+    end
+    local task = call(self, "PED::IS_PED_RUNNING_MOBILE_PHONE_TASK", "h->b", ped)
+    local active = call(self, "MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE", "h->b", ped)
+    return task == true or active == true
+end
+
+-- "<aspect>[:lucia][:car]": which glass quad applies now.
+function Mt.glass_key(self: Impl, aspect: string): string
+    local key = aspect
+    local who = call(self, "PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0)
+    if who == 0xD058819F then
+        key ..= ":lucia"
+    end
+    local ped = call(self, "PLAYER::PLAYER_PED_ID", "->h")
+    if ped ~= nil and call(self, "PED::IS_PED_IN_ANY_VEHICLE", "h,b->b", ped, false) == true then
+        key ..= ":car"
+    end
+    return key
 end
 
 local Native = {}

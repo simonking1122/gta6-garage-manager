@@ -9,6 +9,8 @@ local Catalog = require("garages_catalog")
 local Tree = require("garages_tree")
 local Move = require("garages_move")
 local Screens = require("garages_screens")
+local Input = require("garages_input")
+local Draw = require("garages_draw")
 local PhoneApp = require("phone_app")
 local GameUI = require("game_ui")
 
@@ -20,6 +22,17 @@ local TICKS_BEFORE_READ = 2 -- collection natives are left alone for the first t
 
 local log = Log.new(vise.log)
 local native = Native.new(vise, log)
+local input = Input.new({
+    control_pressed = function(hash: number): boolean
+        return native:control_pressed(hash)
+    end,
+    key_down = function(name: string): boolean
+        return native:key_down(name)
+    end,
+    hold_off = function(hash: number)
+        native:hold_off(hash)
+    end,
+})
 
 type Garage = Tree.Garage
 type Car = Tree.Car
@@ -41,6 +54,12 @@ local cur_target: Garage? = nil
 local cur_spot: Spot? = nil
 local phone_was_open = false
 local ticks_open = 0
+local quad: Draw.Quad? = nil
+local quad_key = ""
+local quad_at = -10
+local fonts: { [string]: number | boolean } = {}
+local FONT_REGULAR = "garages/fonts/segoeui.ttf"
+local FONT_BOLD = "garages/fonts/segoeuib.ttf"
 
 -- an in-flight move: rechecks at clock >= at[i]
 type Pending = { car: Car, from: Garage, to: Garage, inv: number, at: { number }, i: number }
@@ -209,6 +228,7 @@ local function open_app()
     app.visible = true
     screen = "garages"
     ticks_open = 0
+    input:settle()
     if model == nil then
         request_read()
     end
@@ -353,7 +373,7 @@ vise.on_tick(function(dt: number)
         return
     end
 
-    local phone_open = vise.gameui ~= nil and vise.gameui.available() and vise.gameui.phone.is_open() == true
+    local phone_open = native:phone_up()
     if phone_was_open and not phone_open and app.visible then
         app.visible = false
         abort_read("phone closed")
@@ -387,13 +407,69 @@ vise.on_tick(function(dt: number)
         end
     end
 
-    app:handle_input()
+    -- where the glass is, re-checked every half second (the handset moves between on foot and at the wheel)
+    if clock - quad_at > 0.5 then
+        quad_at = clock
+        local vw, vh = vise.ui.viewport_size()
+        local key = native:glass_key(Draw.aspect_key(vw, vh))
+        if key ~= quad_key then
+            quad_key = key
+            quad = Draw.quad_for(key, vw, vh)
+            local q = quad :: Draw.Quad
+            log:log("glass: window %dx%d key %s quad %.0f,%.0f %.0f,%.0f %.0f,%.0f %.0f,%.0f", vw, vh, key, q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8])
+        end
+    end
+
+    -- the menu's buttons, then the phone's own controls held off so the home grid under us stays still
+    local act = input:poll(dt)
+    if act == "up" then
+        app:move_selection(-1)
+    elseif act == "down" then
+        app:move_selection(1)
+    elseif act == "accept" then
+        app:activate_selected()
+    elseif act == "back" then
+        on_back()
+    end
+    input:hold()
 end)
 
-vise.ui.on_hud(function()
-    if app.visible then
-        app:draw()
+local function font(px: number, bold: boolean): number?
+    local path = if bold then FONT_BOLD else FONT_REGULAR
+    local size = math.clamp(math.floor(px / 2 + 0.5) * 2, 6, 128)
+    local key = path .. "@" .. size
+    local f = fonts[key]
+    if f == nil then
+        local ok, handle = pcall(vise.ui.load_font, path, size)
+        f = if ok and type(handle) == "number" then handle else false
+        fonts[key] = f
+        if f == false then
+            log:log("font %s did not load; the overlay's own font draws", path)
+        end
     end
+    return if type(f) == "number" then f else nil
+end
+
+vise.ui.on_hud(function()
+    if not app.visible then
+        return
+    end
+    local q = quad
+    if q == nil then
+        app:draw()
+        return
+    end
+    local hint = if math.floor(clock / 4) % 2 == 0 then Input.HINT_PAD else Input.HINT_KEYS
+    app.scroll = Draw.render(vise.ui, {
+        quad = q,
+        title = app.title,
+        subtitle = app.subtitle,
+        rows = app.rows,
+        selected = app.selected,
+        scroll = app.scroll,
+        hint = hint,
+        font = font,
+    })
 end)
 
 vise.on_unload(function()

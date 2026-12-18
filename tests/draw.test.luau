@@ -1,0 +1,76 @@
+--!strict
+local H = require("./harness")
+local Draw = require("./_stage/garages_draw")
+
+local function near(a: number, b: number, msg: string?)
+    if math.abs(a - b) > 0.002 then
+        error(string.format("%sexpected %.4f, got %.4f", if msg then msg .. ": " else "", b, a), 2)
+    end
+end
+
+H.run({
+    aspect_key = function()
+        H.eq(Draw.aspect_key(1920, 1080), "16:9")
+        H.eq(Draw.aspect_key(3440, 1440), "21:9")
+        H.eq(Draw.aspect_key(2560, 1440), "16:9")
+        H.eq(Draw.aspect_key(5120, 1440), "32:9")
+    end,
+    quad_16_9_is_measured = function()
+        local q = Draw.quad_for("16:9", 1920, 1080)
+        near(q[1], 0.4117 * 1920)
+        near(q[2], 0.1736 * 1080)
+        near(q[7], 0.3578 * 1920)
+        near(q[8], 0.7778 * 1080)
+    end,
+    quad_21_9_scaled_about_centre = function()
+        local q = Draw.quad_for("21:9", 3440, 1440)
+        local k = (16 / 9) / (3440 / 1440)
+        near(q[1], (0.5 + (0.4117 - 0.5) * k) * 3440)
+        near(q[3], (0.5 + (0.5969 - 0.5) * k) * 3440)
+        near(q[2], 0.1736 * 1440)
+        near(q[6], 0.8236 * 1440)
+    end,
+    quad_variants = function()
+        local lucia = Draw.quad_for("21:9:lucia", 3440, 1440)
+        local plain = Draw.quad_for("21:9", 3440, 1440)
+        H.truthy(lucia[1] ~= plain[1], "lucia holds the phone elsewhere")
+        local car = Draw.quad_for("16:9:car", 1920, 1080)
+        near(car[1], 0.5781 * 1920)
+        local lcar = Draw.quad_for("16:9:lucia:car", 1920, 1080)
+        near(lcar[1], 0.5586 * 1920)
+    end,
+    metrics_scale = function()
+        local q = Draw.quad_for("16:9", 1920, 1080)
+        local m = Draw.metrics(q)
+        -- the glass is about 356 px wide and 702 px tall at 1080p: the page's 512 x 1024 scales by the smaller
+        H.truthy(m.scale > 0.6 and m.scale < 0.75, tostring(m.scale))
+        H.eq(m.rows_visible, 10)
+        H.truthy(m.row_font >= 16, tostring(m.row_font))
+    end,
+    page_window = function()
+        local first, last, scroll = Draw.page(10, 1, 0, 6)
+        H.eq({ first, last, scroll }, { 1, 6, 0 })
+        first, last, scroll = Draw.page(10, 8, 0, 6)
+        H.eq({ first, last, scroll }, { 3, 8, 2 })
+        first, last, scroll = Draw.page(10, 2, 2, 6)
+        H.eq({ first, last, scroll }, { 2, 7, 1 })
+        first, last, scroll = Draw.page(3, 1, 0, 6)
+        H.eq({ first, last, scroll }, { 1, 3, 0 })
+    end,
+    fit_truncates = function()
+        local measure = function(s: string): number
+            return (utf8.len(s) or #s) * 7
+        end
+        H.eq(Draw.fit("short", 100, measure), "short")
+        H.eq(Draw.fit("a quite long garage name here", 100, measure), "a quite long …")
+    end,
+    at_maps_page_to_quad = function()
+        local q = { 100, 100, 300, 100, 300, 500, 100, 500 }
+        local x, y = Draw.at(q, 0, 0)
+        H.eq({ x, y }, { 100, 100 })
+        x, y = Draw.at(q, 512, 1024)
+        H.eq({ x, y }, { 300, 500 })
+        x, y = Draw.at(q, 256, 512)
+        H.eq({ x, y }, { 200, 300 })
+    end,
+})

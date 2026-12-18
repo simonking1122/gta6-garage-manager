@@ -1,0 +1,235 @@
+--!strict
+-- Draws the app inside the phone's glass: a slanted four-sided shape on the window (the handset is
+-- held tilted). The corners were measured at 16:9 (hotcofvie, 2026-12-15); other window shapes
+-- scale the x places about the window's middle by the shapes' ratio, since the camera's upright
+-- angle of view is the same at every shape. Layout is in a 512 x 1024 page mapped onto the quad.
+-- Pure helpers (aspect_key, quad_for, metrics, page, fit, at) are tested offline; render needs vise.ui.
+
+local Draw = {}
+
+export type Quad = { number } -- x1,y1 (left top), x2,y2 (right top), x3,y3 (right bottom), x4,y4 (left bottom), pixels
+
+local BASE: { [string]: { number } } = {
+    ["16:9"] = { 0.4117, 0.1736, 0.5969, 0.1889, 0.5453, 0.8236, 0.3578, 0.7778 },
+    ["16:9:car"] = { 0.5781, 0.2181, 0.7820, 0.2069, 0.7906, 0.8597, 0.5773, 0.8458 },
+    ["16:9:lucia"] = { 0.4945, 0.1125, 0.7047, 0.1278, 0.6531, 0.8236, 0.4359, 0.7736 },
+    ["16:9:lucia:car"] = { 0.5586, 0.2278, 0.7680, 0.2083, 0.7812, 0.8750, 0.5633, 0.8667 },
+}
+
+Draw.PAGE_W = 512
+Draw.PAGE_H = 1024
+Draw.ROW_H = 72
+Draw.ROW_TOP = 150
+Draw.ROW_LEFT = 32
+Draw.ROW_W = 448
+Draw.FOOT = 60
+
+function Draw.aspect_key(vw: number, vh: number): string
+    if vh <= 0 then
+        return "16:9"
+    end
+    local r = vw / vh
+    for _, a in ipairs({ { "16:9", 16 / 9 }, { "16:10", 1.6 }, { "21:9", 64 / 27 }, { "4:3", 4 / 3 }, { "32:9", 32 / 9 } }) do
+        if math.abs(r - a[2] :: number) < 0.03 then
+            return a[1] :: string
+        end
+    end
+    return string.format("%.3f", r)
+end
+
+-- key: "<aspect>[:lucia][:car]"; returns the glass corners in pixels.
+function Draw.quad_for(key: string, vw: number, vh: number): Quad
+    local shape, rest = string.match(key, "^(%d+:%d+)(.*)$")
+    if shape == nil then
+        shape, rest = string.match(key, "^([%d.]+)(.*)$") -- an unnamed shape such as "1.850"
+    end
+    local base = BASE[key] or BASE["16:9" .. (rest or "")] or BASE["16:9"]
+    local k = 1
+    if shape ~= "16:9" then
+        k = (16 / 9) / (vw / vh)
+    end
+    local q = {}
+    for i = 1, 8, 2 do
+        q[i] = (0.5 + (base[i] - 0.5) * k) * vw
+        q[i + 1] = base[i + 1] * vh
+    end
+    return q
+end
+
+-- A place on the 512 x 1024 page to the window.
+function Draw.at(q: Quad, px: number, py: number): (number, number)
+    local u, v = px / Draw.PAGE_W, py / Draw.PAGE_H
+    local lx, ly = q[1] + (q[7] - q[1]) * v, q[2] + (q[8] - q[2]) * v
+    local rx, ry = q[3] + (q[5] - q[3]) * v, q[4] + (q[6] - q[4]) * v
+    return lx + (rx - lx) * u, ly + (ry - ly) * u
+end
+
+export type Metrics = { scale: number, rows_visible: number, row_font: number, title_font: number, detail_font: number, hint_font: number }
+
+function Draw.metrics(q: Quad): Metrics
+    local top = math.sqrt((q[3] - q[1]) ^ 2 + (q[4] - q[2]) ^ 2)
+    local bottom = math.sqrt((q[5] - q[7]) ^ 2 + (q[6] - q[8]) ^ 2)
+    local left = math.sqrt((q[7] - q[1]) ^ 2 + (q[8] - q[2]) ^ 2)
+    local right = math.sqrt((q[5] - q[3]) ^ 2 + (q[6] - q[4]) ^ 2)
+    local s = math.min((top + bottom) / 2 / Draw.PAGE_W, (left + right) / 2 / Draw.PAGE_H)
+    local rows = math.floor((Draw.PAGE_H - Draw.ROW_TOP - Draw.FOOT) / (Draw.ROW_H + 8))
+    return {
+        scale = s,
+        rows_visible = rows,
+        row_font = math.max(12, math.floor(27 * s + 0.5)),
+        title_font = math.max(14, math.floor(40 * s + 0.5)),
+        detail_font = math.max(10, math.floor(22 * s + 0.5)),
+        hint_font = math.max(10, math.floor(20 * s + 0.5)),
+    }
+end
+
+-- The visible window of rows: first, last and the scroll that keeps `selected` in view.
+function Draw.page(count: number, selected: number, scroll: number, visible: number): (number, number, number)
+    if selected < 1 then
+        selected = 1
+    end
+    if selected > scroll + visible then
+        scroll = selected - visible
+    elseif selected <= scroll then
+        scroll = selected - 1
+    end
+    if scroll < 0 then
+        scroll = 0
+    end
+    local first = scroll + 1
+    local last = math.min(count, scroll + visible)
+    return first, last, scroll
+end
+
+function Draw.fit(text: string, width: number, measure: (string) -> number): string
+    if measure(text) <= width then
+        return text
+    end
+    local out = text
+    while #out > 1 and measure(out .. " …") > width do
+        out = string.sub(out, 1, #out - 1)
+    end
+    return out .. " …"
+end
+
+-- Fills the quad with level bands (the overlay draws axis-aligned rects only).
+local function fill_quad(ui: any, q: Quad, r: number, g: number, b: number, a: number, band: number)
+    local ymin = math.min(q[2], q[4], q[6], q[8])
+    local ymax = math.max(q[2], q[4], q[6], q[8])
+    local y = ymin
+    while y < ymax do
+        local h = math.min(band, ymax - y)
+        local yc = y + h / 2
+        local xl: number? = nil
+        local xr: number? = nil
+        for e = 0, 3 do
+            local x1, y1 = q[e * 2 + 1], q[e * 2 + 2]
+            local n = ((e + 1) % 4) * 2
+            local x2, y2 = q[n + 1], q[n + 2]
+            if (y1 <= yc and y2 > yc) or (y2 <= yc and y1 > yc) then
+                local x = x1 + (x2 - x1) * (yc - y1) / (y2 - y1)
+                if xl == nil or x < xl then
+                    xl = x
+                end
+                if xr == nil or x > xr then
+                    xr = x
+                end
+            end
+        end
+        if xl ~= nil and xr ~= nil and xr > xl then
+            ui.draw_rect(xl, y, xr - xl, h + 0.5, r, g, b, a, 0)
+        end
+        y += band
+    end
+end
+
+export type RenderOpts = {
+    quad: Quad,
+    title: string,
+    subtitle: string?,
+    rows: { any },
+    selected: number,
+    scroll: number,
+    hint: string,
+    font: (px: number, bold: boolean) -> number?, -- a loaded font handle at that size, or nil
+}
+
+local BG = { 0.09, 0.10, 0.14 }
+local ROW = { 0.16, 0.18, 0.24 }
+local SEL = { 0.95, 0.62, 0.20 }
+local TEXT = { 0.97, 0.96, 0.95 }
+local MUTED = { 0.70, 0.70, 0.74 }
+local INK = { 0.08, 0.07, 0.09 }
+
+local function text(ui: any, x: number, y: number, s: string, c: { number }, f: number?)
+    ui.draw_text(x, y, s, c[1], c[2], c[3], 1, f)
+end
+
+local function measure_with(ui: any, f: number?): (string) -> number
+    return function(s: string): number
+        local w = ui.measure_text(s, f)
+        if w == nil or w <= 0 then
+            return #s * 7
+        end
+        return w
+    end
+end
+
+-- Draws one frame. Returns the scroll it used so the caller keeps it.
+function Draw.render(ui: any, o: RenderOpts): number
+    local q = o.quad
+    local m = Draw.metrics(q)
+    local s = m.scale
+    local vw, vh = ui.viewport_size()
+    fill_quad(ui, q, BG[1], BG[2], BG[3], 1, math.max(2, vh / 360))
+
+    local title_f = o.font(m.title_font, true)
+    local row_f = o.font(m.row_font, false)
+    local row_bold_f = o.font(m.row_font, true)
+    local detail_f = o.font(m.detail_font, false)
+    local hint_f = o.font(m.hint_font, false)
+
+    local tx, ty = Draw.at(q, Draw.ROW_LEFT + 8, 48)
+    text(ui, tx, ty, Draw.fit(o.title, Draw.ROW_W * s, measure_with(ui, title_f)), TEXT, title_f)
+    if o.subtitle ~= nil and o.subtitle ~= "" then
+        local sx, sy = Draw.at(q, Draw.ROW_LEFT + 8, 48 + 46)
+        text(ui, sx, sy, o.subtitle, MUTED, detail_f)
+    end
+    local ax, ay = Draw.at(q, Draw.ROW_LEFT, Draw.ROW_TOP - 14)
+    local bx, by = Draw.at(q, Draw.ROW_LEFT + Draw.ROW_W, Draw.ROW_TOP - 14)
+    ui.draw_line(ax, ay, bx, by, SEL[1], SEL[2], SEL[3], 1, math.max(1.5, 3 * s))
+
+    local first, last, scroll = Draw.page(#o.rows, o.selected, o.scroll, m.rows_visible)
+    local step = Draw.ROW_H + 8
+    for i = first, last do
+        local row = o.rows[i]
+        local py = Draw.ROW_TOP + (i - first) * step
+        local chosen = i == o.selected and row.kind ~= "info" and row.kind ~= "header"
+        if row.kind ~= "header" then
+            local x1, y1 = Draw.at(q, Draw.ROW_LEFT, py + Draw.ROW_H / 2)
+            local x2, y2 = Draw.at(q, Draw.ROW_LEFT + Draw.ROW_W, py + Draw.ROW_H / 2)
+            local c = if chosen then SEL else ROW
+            local alpha = if row.kind == "info" then 0.6 else 1
+            ui.draw_line(x1, y1, x2, y2, c[1], c[2], c[3], alpha, Draw.ROW_H * s)
+        end
+        local label_c = if chosen then INK else (if row.kind == "header" then SEL else TEXT)
+        local f = if chosen then row_bold_f else row_f
+        local lx, ly = Draw.at(q, Draw.ROW_LEFT + 14, py + 8)
+        local label_w = (Draw.ROW_W - 28) * s
+        local detail: string? = row.detail
+        if detail ~= nil and detail ~= "" then
+            local dx, dy = Draw.at(q, Draw.ROW_LEFT + 14, py + 40)
+            text(ui, dx, dy, Draw.fit(detail, label_w, measure_with(ui, detail_f)), if chosen then INK else MUTED, detail_f)
+        end
+        text(ui, lx, ly, Draw.fit(row.label, label_w, measure_with(ui, f)), label_c, f)
+    end
+    if #o.rows > m.rows_visible then
+        local sx, sy = Draw.at(q, Draw.ROW_LEFT + Draw.ROW_W - 90, Draw.ROW_TOP - 44)
+        text(ui, sx, sy, string.format("%d–%d of %d", first, last, #o.rows), MUTED, detail_f)
+    end
+    local hx, hy = Draw.at(q, Draw.ROW_LEFT + 8, Draw.PAGE_H - Draw.FOOT + 10)
+    text(ui, hx, hy, o.hint, MUTED, hint_f)
+    return scroll
+end
+
+return Draw

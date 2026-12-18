@@ -26,10 +26,24 @@ $copied += "garages\icon.png"
 Copy-Item (Join-Path $root "scripts\garages.luau") $GameScripts
 $copied += "garages.luau"
 
-$probe = Join-Path $GameScripts "garage_probe.luau"
-if (Test-Path $probe) {
-    Remove-Item $probe -Force
-    Write-Output "removed garage_probe.luau"
+# Segoe UI from this machine's own Windows fonts (not redistributed): the app's text in the phone.
+New-Item -ItemType Directory -Force (Join-Path $GameScripts "garages\fonts") | Out-Null
+foreach ($font in @("segoeui.ttf", "segoeuib.ttf")) {
+    $src = Join-Path $env:WINDIR ("Fonts\" + $font)
+    if (Test-Path $src) {
+        Copy-Item $src (Join-Path $GameScripts "garages\fonts\")
+        $copied += "garages\fonts\" + $font
+    } else {
+        Write-Output ("font not found, overlay font will be used: " + $src)
+    }
+}
+
+foreach ($old in @("garage_probe.luau", "garages_input_probe.luau")) {
+    $probe = Join-Path $GameScripts $old
+    if (Test-Path $probe) {
+        Remove-Item $probe -Force
+        Write-Output ("removed " + $old)
+    }
 }
 
 Write-Output ("installed to {0}:" -f $GameScripts)

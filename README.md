@@ -23,8 +23,8 @@ Copies `scripts/garages.luau`, `scripts/lib/garages_*.luau` and `scripts/garages
 `C:\Games\GTAVI\vodka-075\scripts\` (override with `-GameScripts`). VISE hot-loads them while
 the game runs. Log lines start with `garages:` in `vise.log`.
 
-In game: phone home, "Garages" tile. Arrow keys or d-pad move, Enter/A opens, Backspace/B goes
-back. Garages, then a garage's spots, then a car, then "Move to…", then a confirm screen. The
+In game: phone home, "Garages" tile. D-pad up/down or arrows move, X or Enter selects, Y or Backspace
+goes back (A and B cannot be read while the phone's own controls are held off; see docs/superpowers/checks). Garages, then a garage's spots, then a car, then "Move to…", then a confirm screen. The
 move is applied by the game asynchronously; the result screen re-checks after 0.5 s and 2 s.
 Outdoor bays are listed but moves into them stay off until one supervised test passes
 (`OUTDOOR_MOVES_ENABLED` at the top of `scripts/garages.luau`). The in-game checklist and its
