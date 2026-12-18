@@ -235,12 +235,48 @@ local function open_app()
     render()
 end
 
-local tile_id, tile_err = PhoneApp.register_home({ id = "garages", label = "Garages", icon_path = "garages/icon.png", on_open = function()
-    open_app()
-end })
-if tile_id == nil then
-    log:log("phone tile not registered: %s", tostring(tile_err))
+-- The home tile. VISE adds it once the phone's home exists; a script reload can lose it (the old
+-- script's unload removes the id the new script was just given), so the tick checks the home's
+-- app list every few seconds and asks again when ours is missing.
+local tile_id: number? = nil
+local tile_asked_at = -100
+local tile_asks = 0
+local TILE_RETRY_S = 5
+local TILE_MAX_ASKS = 12
+
+local function ask_tile()
+    tile_asks += 1
+    tile_asked_at = clock
+    local id, err = PhoneApp.register_home({ id = "garages", label = "Garages", icon_path = "garages/icon.png", on_open = function()
+        open_app()
+    end })
+    if type(id) == "number" then
+        tile_id = id
+        log:log("phone tile asked for (id %X, ask %d)", id, tile_asks)
+    else
+        log:log("phone tile not registered: %s", tostring(err))
+    end
 end
+
+-- true when the home exists and our tile is not on it
+local function tile_missing(): boolean
+    local g = vise.gameui
+    if type(g) ~= "table" or not g.available() or type(g.phone.home_apps) ~= "function" then
+        return false
+    end
+    local ok, apps = pcall(g.phone.home_apps)
+    if not ok or type(apps) ~= "table" then
+        return false
+    end
+    for _, a in ipairs(apps :: { any }) do
+        if a.id == tile_id then
+            return false
+        end
+    end
+    return true
+end
+
+ask_tile()
 
 -- the read ----------------------------------------------------------------------------------
 
@@ -386,6 +422,11 @@ vise.on_tick(function(dt: number)
     local p = pending
     if p ~= nil then
         tick_move(p)
+    end
+
+    if phone_open and clock - tile_asked_at > TILE_RETRY_S and tile_asks < TILE_MAX_ASKS and tile_missing() then
+        log:log("phone tile %s is not on the home screen; asking again", if tile_id then string.format("%X", tile_id) else "?")
+        ask_tile()
     end
 
     if not app.visible then
