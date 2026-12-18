@@ -28,9 +28,9 @@ Draw.FOOT = 60
 -- top-left, top-right, bottom-right, bottom-left. Solved from Simon's in-car screenshot of
 -- 2026-12-18 against the probe's origin and 5 cm axis markers.
 Draw.GLASS_LOCAL = {
-    { -0.037, 0, 0.078 },
-    { 0.039, 0, 0.079 },
-    { 0.040, 0, -0.063 },
+    { -0.037, 0, 0.082 },
+    { 0.042, 0, 0.083 },
+    { 0.043, 0, -0.063 },
     { -0.037, 0, -0.064 },
 }
 
@@ -208,7 +208,8 @@ function Draw.render(ui: any, o: RenderOpts): number
     local m = Draw.metrics(q)
     local s = m.scale
     local vw, vh = ui.viewport_size()
-    fill_quad(ui, q, BG[1], BG[2], BG[3], 1, math.max(2, vh / 360))
+    -- thin bands: the slanted edges read as lines, not stairs
+    fill_quad(ui, q, BG[1], BG[2], BG[3], 1, math.max(1, vh / 720))
 
     local title_f = o.font(m.title_font, true)
     local row_f = o.font(m.row_font, false)

@@ -22,7 +22,7 @@ local TICKS_BEFORE_READ = 2 -- collection natives are left alone for the first t
 
 local log = Log.new(vise.log)
 local native = Native.new(vise, log)
-local input = Input.new({
+local input_env = {
     control_pressed = function(hash: number): boolean
         return native:control_pressed(hash)
     end,
@@ -32,7 +32,27 @@ local input = Input.new({
     hold_off = function(hash: number)
         native:hold_off(hash)
     end,
-})
+}
+local input = Input.new(input_env)
+local OVERLAY_TOKEN = 1
+
+-- Claims VISE's overlay over the phone home while the app is up. When the claim takes, the home grid
+-- is meant to ignore its own controls, so the MENU family (Cross/A, Circle/B) can be read directly;
+-- otherwise the family is held off and its readable twins drive the app.
+local function claim_overlay(on: boolean): boolean
+    local g = vise.gameui
+    if type(g) ~= "table" or not g.available() or type(g.phone.overlay_set) ~= "function" then
+        return false
+    end
+    local ok, r, err = pcall(g.phone.overlay_set, OVERLAY_TOKEN, on, "garages")
+    if not ok or r ~= true then
+        if on then
+            log:log("overlay claim refused (%s); holding the phone's controls off instead", tostring(if ok then err else r))
+        end
+        return false
+    end
+    return true
+end
 
 type Garage = Tree.Garage
 type Car = Tree.Car
@@ -205,6 +225,7 @@ actions = {
 local function on_back()
     if screen == "garages" then
         app.visible = false
+        claim_overlay(false)
     elseif screen == "garage" then
         screen = "garages"
     elseif screen == "car" then
@@ -228,6 +249,9 @@ local function open_app()
     app.visible = true
     screen = "garages"
     ticks_open = 0
+    local scheme: Input.Scheme = if claim_overlay(true) then "menu" else "hold"
+    input = Input.new(input_env, scheme)
+    log:log("input scheme %s", scheme)
     input:settle()
     if model == nil then
         request_read()
@@ -412,6 +436,7 @@ vise.on_tick(function(dt: number)
     local phone_open = native:phone_up()
     if phone_was_open and not phone_open and app.visible then
         app.visible = false
+        claim_overlay(false)
         abort_read("phone closed")
         if pending == nil then
             screen = "garages"
@@ -507,7 +532,7 @@ vise.ui.on_hud(function()
         app:draw()
         return
     end
-    local hint = if math.floor(clock / 4) % 2 == 0 then Input.HINT_PAD else Input.HINT_KEYS
+    local hint = if math.floor(clock / 4) % 2 == 0 then input:hint_pad() else Input.HINT_KEYS
     app.scroll = Draw.render(vise.ui, {
         quad = q,
         title = app.title,

@@ -29,6 +29,33 @@ local function has(list: { number }, v: number): boolean
 end
 
 H.run({
+    menu_scheme_reads_cross_and_circle_and_holds_nothing = function()
+        local f = fake()
+        local input = Input.new(f.env, "menu")
+        f.controls[0x43DBF61F] = true -- menu accept: Cross / A
+        H.eq(input:poll(0.016), "accept")
+        f.controls[0x43DBF61F] = false
+        input:poll(0.5)
+        f.controls[0x308588E6] = true -- menu back: Circle / B
+        H.eq(input:poll(0.016), "back")
+        f.controls[0x308588E6] = false
+        input:poll(0.5)
+        f.controls[0x911CB09E] = true -- menu up
+        H.eq(input:poll(0.016), "up")
+        f.controls[0x911CB09E] = false
+        f.controls[0xFBD7B3E6] = true -- Square: not a select in this scheme
+        H.eq(input:poll(0.5), nil)
+        input:hold()
+        H.eq(#f.held, 0)
+        H.eq(input:hint_pad(), "D-pad move · Cross/A select · Circle/B back")
+    end,
+    hold_scheme_is_the_default = function()
+        local f = fake()
+        local input = Input.new(f.env)
+        input:hold()
+        H.eq(#f.held, 6)
+        H.eq(input:hint_pad(), Input.HINT_PAD)
+    end,
     dpad_down_once = function()
         local f = fake()
         local inp = Input.new(f.env)

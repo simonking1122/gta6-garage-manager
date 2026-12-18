@@ -24,6 +24,7 @@ export type Input = {
     poll: (self: Input, dt: number) -> Action?,
     hold: (self: Input) -> (),
     settle: (self: Input) -> (),
+    hint_pad: (self: Input) -> string,
 }
 
 Input.HINT_PAD = "D-pad move · Square/X select · Triangle/Y back"
@@ -31,12 +32,26 @@ Input.HINT_KEYS = "Arrows move · Enter select · Backspace back"
 
 Input.HOLD_OFF = { 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6 }
 
-local CONTROLS: { [string]: { number } } = {
-    up = { 0x6BE9C207, 0x8F87BFD6 },
-    down = { 0x8A7B8833 },
-    accept = { 0xFBD7B3E6 },
-    back = { 0xD596CFB0 },
+-- Two schemes. "hold": the phone's MENU family is held off every tick (its home grid stays still) and
+-- the readable twins drive the app: the d-pad's CELL family, Square/X and Triangle/Y. "menu": nothing
+-- is held off and the MENU family itself is read (Cross/A, Circle/B); only usable when something
+-- else keeps the home grid from acting on those presses.
+export type Scheme = "hold" | "menu"
+local SCHEMES: { [string]: { [string]: { number } } } = {
+    hold = {
+        up = { 0x6BE9C207, 0x8F87BFD6 },
+        down = { 0x8A7B8833 },
+        accept = { 0xFBD7B3E6 },
+        back = { 0xD596CFB0 },
+    },
+    menu = {
+        up = { 0x911CB09E },
+        down = { 0x4403F97F },
+        accept = { 0x43DBF61F },
+        back = { 0x308588E6 },
+    },
 }
+Input.HINT_PAD_MENU = "D-pad move · Cross/A select · Circle/B back"
 local KEYS: { [string]: { string } } = {
     up = { "UP" },
     down = { "DOWN" },
@@ -52,6 +67,8 @@ Input.QUIET = 0.15
 
 type Impl = {
     env: Env,
+    scheme: Scheme,
+    controls: { [string]: { number } },
     held: { [string]: number },
     next_repeat: { [string]: number },
     quiet_until: number,
@@ -62,7 +79,7 @@ local Mt = {}
 Mt.__index = Mt
 
 local function down(self: Impl, action: string): boolean
-    for _, h in ipairs(CONTROLS[action]) do
+    for _, h in ipairs(self.controls[action]) do
         if self.env.control_pressed(h) then
             return true
         end
@@ -115,9 +132,16 @@ function Mt.poll(self: Impl, dt: number): Action?
 end
 
 function Mt.hold(self: Impl)
+    if self.scheme ~= "hold" then
+        return
+    end
     for _, h in ipairs(Input.HOLD_OFF) do
         self.env.hold_off(h)
     end
+end
+
+function Mt.hint_pad(self: Impl): string
+    return if self.scheme == "menu" then Input.HINT_PAD_MENU else Input.HINT_PAD
 end
 
 -- Takes what is held now as already pressed: the press that opened the app is not a select.
@@ -130,8 +154,9 @@ function Mt.settle(self: Impl)
     end
 end
 
-function Input.new(env: Env): Input
-    local self: Impl = { env = env, held = {}, next_repeat = {}, quiet_until = 0, clock = 0 }
+function Input.new(env: Env, scheme: Scheme?): Input
+    local chosen: Scheme = scheme or "hold"
+    local self: Impl = { env = env, scheme = chosen, controls = SCHEMES[chosen], held = {}, next_repeat = {}, quiet_until = 0, clock = 0 }
     return (setmetatable(self, Mt) :: any) :: Input
 end
 
