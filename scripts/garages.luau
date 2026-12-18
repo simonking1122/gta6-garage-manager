@@ -75,6 +75,74 @@ local ticks_open = 0
 local quad: Draw.Quad? = nil
 local quad_key = ""
 local prop_why: string? = nil
+
+-- The glass corners in the handset prop's metres: the drawer's defaults, or the set saved by the
+-- calibration below (numpad, while the app is up): NUMPAD5 cycles the corner, 4/6 move it across,
+-- 8/2 up and down the glass, 7/9 out of and into the glass, NUMPAD0 saves and prints, NUMPAD1 resets.
+local glass_local: { { number } } = {}
+do
+    local saved = vise.storage.get("glass_local")
+    for i = 1, 4 do
+        local d = Draw.GLASS_LOCAL[i]
+        local v = if type(saved) == "table" and type(saved[i]) == "table" and #saved[i] == 3 then saved[i] else d
+        glass_local[i] = { v[1], v[2], v[3] }
+    end
+    if type(saved) == "table" then
+        log:log("glass corners from storage")
+    end
+end
+local cal = { on = false, corner = 1, next_at = 0 }
+local CAL_STEP = 0.001
+local CAL_KEYS: { { string, number, number } } = { -- key, axis, direction
+    { "NUMPAD4", 1, -1 }, { "NUMPAD6", 1, 1 },
+    { "NUMPAD8", 3, 1 }, { "NUMPAD2", 3, -1 },
+    { "NUMPAD7", 2, -1 }, { "NUMPAD9", 2, 1 },
+}
+
+local function cal_text(): string
+    local c = glass_local[cal.corner]
+    local names = { "top-left", "top-right", "bottom-right", "bottom-left" }
+    return string.format("glass cal: %s  x %.3f  y %.3f  z %.3f  (numpad 5 corner, 4/6 8/2 7/9 move, 0 save, 1 reset)",
+        names[cal.corner], c[1], c[2], c[3])
+end
+
+local function cal_tick()
+    if vise.input.just_pressed("NUMPAD5") then
+        if cal.on then
+            cal.corner = cal.corner % 4 + 1
+        else
+            cal.on = true
+            log:log("%s", cal_text())
+        end
+    end
+    if not cal.on then
+        return
+    end
+    if clock >= cal.next_at then
+        for _, k in ipairs(CAL_KEYS) do
+            if vise.input.is_down(k[1]) then
+                glass_local[cal.corner][k[2]] += CAL_STEP * k[3]
+                cal.next_at = clock + 0.06
+            end
+        end
+    end
+    if vise.input.just_pressed("NUMPAD0") then
+        vise.storage.set("glass_local", glass_local)
+        for i = 1, 4 do
+            local c = glass_local[i]
+            log:log("glass corner %d: { %.3f, %.3f, %.3f }", i, c[1], c[2], c[3])
+        end
+        log:log("glass corners saved")
+    end
+    if vise.input.just_pressed("NUMPAD1") then
+        for i = 1, 4 do
+            local d = Draw.GLASS_LOCAL[i]
+            glass_local[i] = { d[1], d[2], d[3] }
+        end
+        vise.storage.remove("glass_local")
+        log:log("glass corners reset to the defaults")
+    end
+end
 local quad_at = -10
 local fonts: { [string]: number | boolean } = {}
 local FONT_REGULAR = "garages/fonts/segoeui.ttf"
@@ -497,7 +565,8 @@ vise.on_tick(function(dt: number)
 
     -- where the glass is: the handset prop projected each tick, the measured quad when no prop is in hand
     local vw, vh = vise.ui.viewport_size()
-    local points, why = native:phone_points(Draw.GLASS_LOCAL)
+    cal_tick()
+    local points, why = native:phone_points(glass_local)
     local tracked = if points then Draw.quad_from_points(points, vw, vh) else nil
     if tracked == nil and why ~= nil and why ~= prop_why then
         prop_why = why
@@ -569,6 +638,15 @@ vise.ui.on_hud(function()
         hint = hint,
         font = font,
     })
+    if cal.on then
+        for i = 1, 4 do
+            local size = if i == cal.corner then 14 else 8
+            vise.ui.draw_rect(q[2 * i - 1] - size / 2, q[2 * i] - size / 2, size, size, 1, if i == cal.corner then 0.5 else 1, 0, 1, 0)
+        end
+        local vw, _ = vise.ui.viewport_size()
+        vise.ui.draw_rect(vw * 0.25, 20, vw * 0.5, 34, 0, 0, 0, 0.7, 4)
+        vise.ui.draw_text(vw * 0.25 + 10, 28, cal_text(), 1, 1, 1, 1)
+    end
 end)
 
 vise.on_unload(function()
