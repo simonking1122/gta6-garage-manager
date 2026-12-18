@@ -25,13 +25,13 @@ Draw.ROW_W = 448
 Draw.FOOT = 60
 
 -- The glass corners in the handset prop's own metres (x across the glass, y out of it, z up it):
--- top-left, top-right, bottom-right, bottom-left. Solved from Simon's in-car screenshot of
--- 2026-12-18 against the probe's origin and 5 cm axis markers.
+-- top-left, top-right, bottom-right, bottom-left. Calibrated by eye in game on 2026-12-18 (the
+-- driver's numpad calibration), first solved from a screenshot against the probe's axis markers.
 Draw.GLASS_LOCAL = {
-    { -0.037, 0, 0.082 },
-    { 0.042, 0, 0.083 },
-    { 0.043, 0, -0.063 },
-    { -0.037, 0, -0.064 },
+    { -0.038, 0, 0.081 },
+    { 0.041, 0, 0.081 },
+    { 0.041, 0, -0.060 },
+    { -0.039, 0, -0.060 },
 }
 
 -- Four projected corners (normalised screen x, y, in GLASS_LOCAL order) to a pixel quad; nil when
@@ -212,8 +212,12 @@ function Draw.render(ui: any, o: RenderOpts): number
     local vw, vh = ui.viewport_size()
     local m = Draw.metrics(q, vh)
     local s = m.scale
-    -- thin bands: the slanted edges read as lines, not stairs
+    -- thin bands, then a line along each edge to cover the bands' steps
     fill_quad(ui, q, BG[1], BG[2], BG[3], 1, math.max(1, vh / 720))
+    for e = 0, 3 do
+        local n = ((e + 1) % 4) * 2
+        ui.draw_line(q[e * 2 + 1], q[e * 2 + 2], q[n + 1], q[n + 2], BG[1], BG[2], BG[3], 1, math.max(2, vh / 480))
+    end
 
     local title_f = o.font(m.title_font, true)
     local row_f = o.font(m.row_font, false)
