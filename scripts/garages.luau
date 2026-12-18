@@ -93,10 +93,11 @@ do
 end
 local cal = { on = false, corner = 1, next_at = 0 }
 local CAL_STEP = 0.001
-local CAL_KEYS: { { string, number, number } } = { -- key, axis, direction
-    { "NUMPAD4", 1, -1 }, { "NUMPAD6", 1, 1 },
-    { "NUMPAD8", 3, 1 }, { "NUMPAD2", 3, -1 },
-    { "NUMPAD7", 2, -1 }, { "NUMPAD9", 2, 1 },
+type CalKey = { key: string, axis: number, dir: number }
+local CAL_KEYS: { CalKey } = {
+    { key = "NUMPAD4", axis = 1, dir = -1 }, { key = "NUMPAD6", axis = 1, dir = 1 },
+    { key = "NUMPAD8", axis = 3, dir = 1 }, { key = "NUMPAD2", axis = 3, dir = -1 },
+    { key = "NUMPAD7", axis = 2, dir = -1 }, { key = "NUMPAD9", axis = 2, dir = 1 },
 }
 
 local function cal_text(): string
@@ -120,8 +121,8 @@ local function cal_tick()
     end
     if clock >= cal.next_at then
         for _, k in ipairs(CAL_KEYS) do
-            if vise.input.is_down(k[1]) then
-                glass_local[cal.corner][k[2]] += CAL_STEP * k[3]
+            if vise.input.is_down(k.key) then
+                glass_local[cal.corner][k.axis] += CAL_STEP * k.dir
                 cal.next_at = clock + 0.06
             end
         end

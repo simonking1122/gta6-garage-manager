@@ -20,6 +20,19 @@ try {
     $files = @(Join-Path $tmp "scripts\garages.luau") + @(Get-ChildItem (Join-Path $tmp "scripts\lib\garages_*.luau") | ForEach-Object { $_.FullName })
     & python -I (Join-Path $root "tools\validate-luau-scripts.py") @files --natives $Natives --strict
     $code = $LASTEXITCODE
+    # The real compiler too: the native validator and luau-analyze both pass syntax VISE's Luau rejects.
+    $compiler = Join-Path $root "tools\luau\luau-compile.exe"
+    if ($code -eq 0 -and (Test-Path $compiler)) {
+        foreach ($f in $files) {
+            $out = & $compiler $f 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                Write-Output ("COMPILE FAIL " + $f)
+                Write-Output $out
+                $code = 1
+            }
+        }
+        if ($code -eq 0) { Write-Output ("compiled " + $files.Count + " file(s) with luau-compile") }
+    }
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
