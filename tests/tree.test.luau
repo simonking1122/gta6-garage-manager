@@ -1,7 +1,7 @@
 --!strict
 local H = require("./harness")
-local Catalog = require("../scripts/lib/garages_catalog")
-local Tree = require("../scripts/lib/garages_tree")
+local Catalog = require("./_stage/garages_catalog")
+local Tree = require("./_stage/garages_tree")
 local F = require("./fixtures/rows")
 
 local function model()

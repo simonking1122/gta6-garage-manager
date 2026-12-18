@@ -1,6 +1,6 @@
 --!strict
 local H = require("./harness")
-local Codec = require("../scripts/lib/garages_codec")
+local Codec = require("./_stage/garages_codec")
 
 local function hustler_out(): buffer
     local out = buffer.create(256)

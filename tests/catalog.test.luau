@@ -1,6 +1,6 @@
 --!strict
 local H = require("./harness")
-local Catalog = require("../scripts/lib/garages_catalog")
+local Catalog = require("./_stage/garages_catalog")
 
 H.run({
     hustler_named = function() H.eq(Catalog.car_name(0xCA1CB05D), "'32 Hustler") end,

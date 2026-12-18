@@ -2,3 +2,4 @@ tools/luau/
 __pycache__/
 *.pyc
 .superpowers/
+tests/_stage/

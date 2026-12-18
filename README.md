@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File tools/get-luau.ps1   # once: Luau CLI i
 powershell -ExecutionPolicy Bypass -File tests/run.ps1
 ```
 
-Pure modules run under the Luau CLI with no game. The native adapter and the driver are checked
+Pure modules run under the Luau CLI with no game (tests/stage.ps1 copies scripts/lib into tests/_stage with `require("name")` rewritten to `require("./name")`, since VISE takes bare names and the CLI needs a prefix). The native adapter and the driver are checked
 in game with the checklist in the plan.
 
 ## License

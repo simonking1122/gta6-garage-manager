@@ -1,5 +1,6 @@
 # Runs every tests\*.test.luau with the Luau CLI from tools\luau (see tools\get-luau.ps1).
 $ErrorActionPreference = "Stop"
+& powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "stage.ps1")
 $root = Split-Path $PSScriptRoot -Parent
 $luau = Join-Path $root "tools\luau\luau.exe"
 if (-not (Test-Path $luau)) { throw "tools\luau\luau.exe not found: run tools\get-luau.ps1 first" }

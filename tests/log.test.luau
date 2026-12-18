@@ -1,6 +1,6 @@
 --!strict
 local H = require("./harness")
-local Log = require("../scripts/lib/garages_log")
+local Log = require("./_stage/garages_log")
 
 local function sink()
     local got = {}
