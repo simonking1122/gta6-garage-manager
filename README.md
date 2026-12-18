@@ -1,0 +1,38 @@
+# GTA VI Garage Manager
+
+A phone app for GTA VI on PC (VODKA + VISE) that lists every garage you own, the cars in each,
+and moves a car to a free spot in another garage through the game's own inventory natives. No
+save-file editing.
+
+Stages:
+
+1. **Base-game garages** (this repo's current scope).
+2. Homestead parking bays.
+3. Our own purchasable garages around the map.
+
+Design: `docs/superpowers/specs/2026-12-18-garage-manager-stage1-design.md`.
+Plan: `docs/superpowers/plans/2026-12-18-garage-manager-stage1.md`.
+
+## Install
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+Copies `scripts/garages.luau`, `scripts/lib/garages_*.luau` and `scripts/garages/icon.png` into
+`C:\Games\GTAVI\vodka-075\scripts\` (override with `-GameScripts`). VISE hot-loads them while
+the game runs. Log lines start with `garages:` in `vise.log`.
+
+## Tests
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/get-luau.ps1   # once: Luau CLI into tools/luau/
+powershell -ExecutionPolicy Bypass -File tests/run.ps1
+```
+
+Pure modules run under the Luau CLI with no game. The native adapter and the driver are checked
+in game with the checklist in the plan.
+
+## License
+
+GPL-3. The catalog is generated from Save Garage's tables (GPL-3).

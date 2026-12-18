@@ -1,0 +1,4 @@
+tools/luau/
+__pycache__/
+*.pyc
+.superpowers/
