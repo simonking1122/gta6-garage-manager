@@ -1,6 +1,6 @@
 # Garage Manager, stage 1: base-game garages
 
-Date: 2026-12-18. Status: draft for approval.
+Date: 2026-12-18. Status: reviewed by builder check; awaiting Simon's approval.
 
 ## Intent
 
@@ -163,6 +163,7 @@ it across a few ticks (one slot filter per tick) to keep a tick cheap, with a "L
 
 ### Move rules
 
+- Stage 1 offers indoor spots only until the outdoor test passes (see Outdoor bays).
 - Target spot must be free in a tree read no older than the current screen (re-read right before
   the call if older than 10 s).
 - Target spot is the lowest free `slotid_vehicle_N` in the target garage.
@@ -172,6 +173,11 @@ it across a few ticks (one slot filter per tick) to keep a tick cheap, with a "L
   tree.
 - Inventory passed: the one the car row came from (both work; use Lucia's `0xC0000002` when the
   row appears in both).
+- The car the player is sitting in (matched through `_GET_INFO_FOR_ITEM_ON_ENTITY` guid) is not
+  offered for moving. Other cars may be moved from anywhere; the app logs a warning line when a
+  move is made, since being parked at the source or destination while it applies is untested.
+  No proximity check in stage 1 (my call: it needs property coordinates no verified native gives
+  yet; the one test move was made away from both garages and worked).
 - After: re-read the car by guid at +0.5 s and +2 s. Compare returned id to the game's invalid id.
   Log request bytes, returned id, before and after parents.
 
@@ -190,9 +196,30 @@ it across a few ticks (one slot filter per tick) to keep a tick cheap, with a "L
   encoding, catalog lookups) take plain tables or buffers and are testable without the game. If a
   Luau command-line runtime is available, write tests there; otherwise the builder stubs `vise`
   in a tiny harness. Which, is left to the plan.
-- In-game checklist per release: open app, counts match the probe (16 cars, 14 garages), move a
+- In-game checklist per release: open app, counts match the probe (16 cars, 15 garage
+  properties, 18 garage items of which 5 outdoor), move a
   car to a free spot and find it there, try a full garage (not offered), reload save and confirm
   the move persisted after a game save.
+
+### Outdoor bays (Simon's decision 2026-12-18)
+
+The penthouse, Shore Court and Paradise Garage each carry an `_ambient` container with outdoor
+spots beside the indoor garage (penthouse: 3 outdoor, all free in Simon's save). The app lists
+them like garages, marked "outdoor". Moving into an outdoor bay is untested: the first such move
+is a supervised one-off test (same shape as the Hustler test, logged and read back, Simon checks
+the car is there) before the Move-to screen offers outdoor spots. Until then they are listed
+and greyed with "outdoor, not yet enabled". The tree model carries `kind = indoor | outdoor`
+per garage item.
+
+### Garage names (Simon's decision 2026-12-18)
+
+Two garages have no name in Save Garage's tables: property 72254FB4 (2 spots, holds the '78 Tulip
+M-100 and '77 Manana) and 4B6DC92F (1 spot, empty). The plan budgets a small probe to pull
+property display names from the game (candidates: real-estate natives in MISC, text labels via
+`HUD::DOES_TEXT_LABEL_EXIST` / `VISE::_GET_TEXT_LABEL` from a label derived from the property
+id). If that works it becomes the primary name source with the catalog as fallback; if it fails
+within the probe's budget, these two show as "Garage (2 spots)" / "Garage (1 spot)" with the
+hex id in the detail line, and the catalog generator gains an overrides table Simon can fill.
 
 ## Left to the builder
 
