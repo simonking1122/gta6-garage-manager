@@ -23,6 +23,16 @@ H.run({
         -- nothing to smooth from
         H.eq(Draw.smooth(nil, new, 0.25, 40), new)
     end,
+    level_is_the_upright_box_inside_a_tilted_glass = function()
+        -- glass leaning right: top edge drops to the right, left edge drifts left going down
+        local q = { 100, 100, 300, 110, 290, 510, 90, 500 }
+        local l = Draw.level(q)
+        -- every row then shares one left edge and one right edge, and text (always upright) agrees
+        H.eq(l, { 100, 110, 290, 110, 290, 500, 100, 500 })
+        -- an upright glass is its own level box
+        local up = { 100, 100, 300, 100, 300, 500, 100, 500 }
+        H.eq(Draw.level(up), up)
+    end,
     glass_local_has_four_corners = function()
         H.eq(#Draw.GLASS_LOCAL, 4)
         -- top-left, top-right, bottom-right, bottom-left: x across the glass, z up it

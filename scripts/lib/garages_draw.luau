@@ -66,6 +66,17 @@ function Draw.smooth(prev: Quad?, new: Quad, k: number, snap: number): Quad
     return out
 end
 
+-- The upright box inside the glass. Text can only draw upright, so the page is laid out in this
+-- box: every row shares one left and one right edge, and the words sit square in their rows.
+-- The glass itself is still filled to its tilted corners.
+function Draw.level(q: Quad): Quad
+    local left = math.max(q[1], q[7])
+    local right = math.min(q[3], q[5])
+    local top = math.max(q[2], q[4])
+    local bottom = math.min(q[6], q[8])
+    return { left, top, right, top, right, bottom, left, bottom }
+end
+
 function Draw.aspect_key(vw: number, vh: number): string
     if vh <= 0 then
         return "16:9"
@@ -235,6 +246,10 @@ function Draw.render(ui: any, o: RenderOpts): number
         local n = ((e + 1) % 4) * 2
         ui.draw_line(q[e * 2 + 1], q[e * 2 + 2], q[n + 1], q[n + 2], BG[1], BG[2], BG[3], 1, math.max(2, vh / 480))
     end
+    -- everything on the page is laid out upright from here on
+    q = Draw.level(q)
+    m = Draw.metrics(q, vh)
+    s = m.scale
 
     local title_f = o.font(m.title_font, true)
     local row_f = o.font(m.row_font, false)
