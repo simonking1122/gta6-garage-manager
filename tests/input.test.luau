@@ -53,7 +53,7 @@ H.run({
         f.pad.B = true
         H.eq(input:poll(0.016), "back")
         input:hold()
-        H.eq(#f.held, 6)
+        H.eq(#f.held, 8)
     end,
     hint_names_cross_when_vise_sees_the_pad = function()
         local f = fake()
@@ -86,7 +86,7 @@ H.run({
         local f = fake()
         local input = Input.new(f.env)
         input:hold()
-        H.eq(#f.held, 6)
+        H.eq(#f.held, 8)
         H.eq(input:hint_pad(), Input.HINT_PAD)
     end,
     dpad_down_once = function()
@@ -182,11 +182,12 @@ H.run({
         f.controls[0xFBD7B3E6] = true
         H.eq(inp:poll(0.016), "accept")
     end,
-    hold_off_menu_family_only = function()
+    hold_off_menu_family_and_vehicle_enter_exit = function()
         local f = fake()
         local inp = Input.new(f.env)
         inp:hold()
-        for _, h in ipairs({ 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6 }) do
+        -- Triangle/Y is also the vehicle exit button: the app's back must not open the door
+        for _, h in ipairs({ 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6, 0xFEFAB9B4, 0xCEFD9220 }) do
             H.truthy(has(f.held, h), string.format("%08X held off", h))
         end
         for _, h in ipairs({ 0x6BE9C207, 0x8F87BFD6, 0x8A7B8833, 0xFBD7B3E6, 0xD596CFB0 }) do

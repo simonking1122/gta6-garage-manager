@@ -33,7 +33,8 @@ export type Input = {
 Input.HINT_PAD = "D-pad move · Square/X select · Triangle/Y back"
 Input.HINT_KEYS = "Arrows move · Enter select · Backspace back"
 
-Input.HOLD_OFF = { 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6 }
+-- The phone's MENU family, plus vehicle enter/exit: Triangle/Y (the app's back) is also the exit button.
+Input.HOLD_OFF = { 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6, 0xFEFAB9B4, 0xCEFD9220 }
 
 -- Two schemes. "hold": the phone's MENU family is held off every tick (its home grid stays still) and
 -- the readable twins drive the app: the d-pad's CELL family, Square/X and Triangle/Y. "menu": nothing
