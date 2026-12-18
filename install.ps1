@@ -23,8 +23,12 @@ foreach ($f in Get-ChildItem (Join-Path $root "scripts\lib\garages_*.luau")) {
 }
 Copy-Item (Join-Path $root "scripts\garages\icon.png") (Join-Path $GameScripts "garages\")
 $copied += "garages\icon.png"
-Copy-Item (Join-Path $root "scripts\garages.luau") $GameScripts
-$copied += "garages.luau"
+$build = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
+$rev = & git -C $root rev-parse --short HEAD 2>$null
+if ($rev) { $build = "$rev $build" }
+$driver = Get-Content (Join-Path $root "scripts\garages.luau") -Raw
+[IO.File]::WriteAllText((Join-Path $GameScripts "garages.luau"), $driver.Replace("@BUILD@", $build), (New-Object Text.UTF8Encoding $false))
+$copied += "garages.luau ($build)"
 
 # Segoe UI from this machine's own Windows fonts (not redistributed): the app's text in the phone.
 New-Item -ItemType Directory -Force (Join-Path $GameScripts "garages\fonts") | Out-Null

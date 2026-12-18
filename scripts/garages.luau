@@ -654,4 +654,7 @@ vise.on_unload(function()
     log:drain()
 end)
 
-log:log("loaded (outdoor moves %s; %s)", if OUTDOOR_MOVES_ENABLED then "on" else "off", pad_report())
+-- install.ps1 stamps the build here, so each install differs and VISE reloads the script even when
+-- only a library changed
+local BUILD = "@BUILD@"
+log:log("loaded build %s (outdoor moves %s; %s)", BUILD, if OUTDOOR_MOVES_ENABLED then "on" else "off", pad_report())
