@@ -21,7 +21,7 @@ export type Native = {
     key_down: (self: Native, name: string) -> boolean,
     phone_up: (self: Native) -> boolean,
     glass_key: (self: Native, aspect: string) -> string,
-    phone_points: (self: Native, locals: { { number } }) -> { { number }? }?,
+    phone_points: (self: Native, locals: { { number } }) -> ({ { number }? }?, string?),
 }
 
 type Impl = {
@@ -184,31 +184,33 @@ local screen_x, screen_y = buffer.create(8), buffer.create(8)
 -- The handset prop in the player's hand, projected: one normalised screen point per local offset
 -- (metres in the prop's frame), nil when no prop is in either hand. A point the game puts off
 -- screen is still returned; the caller decides.
-function Mt.phone_points(self: Impl, locals: { { number } }): { { number }? }?
+function Mt.phone_points(self: Impl, locals: { { number } }): ({ { number }? }?, string?)
     local ped = call(self, "PLAYER::PLAYER_PED_ID", "->h")
     if ped == nil then
-        return nil
+        return nil, "no player ped"
     end
     local prop = call(self, "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND", "h->h", ped)
+    local hand = "right"
     if prop == nil or not self.vise.native.handle_valid(prop) then
         prop = call(self, "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND", "h->h", ped)
+        hand = "left"
     end
     if prop == nil or not self.vise.native.handle_valid(prop) then
-        return nil
+        return nil, "no prop in either hand"
     end
     local out = {}
     for i, o in ipairs(locals) do
         local wx, wy, wz = call(self, "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", prop, o[1], o[2], o[3])
         if type(wx) ~= "number" then
-            return nil
+            return nil, string.format("offset %d of the %s-hand prop failed", i, hand)
         end
         local on = call(self, "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b", wx, wy, wz, screen_x, screen_y)
         if on == nil then
-            return nil
+            return nil, string.format("projection of corner %d failed", i)
         end
         out[i] = { buffer.readf32(screen_x, 0), buffer.readf32(screen_y, 0) }
     end
-    return out
+    return out, nil
 end
 
 local Native = {}

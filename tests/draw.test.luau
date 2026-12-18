@@ -54,6 +54,19 @@ H.run({
         local lcar = Draw.quad_for("16:9:lucia:car", 1920, 1080)
         near(lcar[1], 0.5586 * 1920)
     end,
+    metrics_fonts_fixed_by_window_height = function()
+        -- the glass sways, so its on-screen size changes every frame; text sizes must not follow it
+        local small = Draw.quad_for("16:9", 1920, 1080)
+        local big = { 0, 0, 1024, 0, 1024, 2048, 0, 2048 }
+        local a = Draw.metrics(small, 1080)
+        local b = Draw.metrics(big, 1080)
+        H.eq(a.row_font, b.row_font)
+        H.eq(a.title_font, b.title_font)
+        H.eq(a.detail_font, b.detail_font)
+        H.eq(a.hint_font, b.hint_font)
+        -- and they grow with the window
+        H.truthy(Draw.metrics(small, 2160).row_font > a.row_font)
+    end,
     metrics_scale = function()
         local q = Draw.quad_for("16:9", 1920, 1080)
         local m = Draw.metrics(q)

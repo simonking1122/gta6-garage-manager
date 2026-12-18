@@ -91,20 +91,24 @@ end
 
 export type Metrics = { scale: number, rows_visible: number, row_font: number, title_font: number, detail_font: number, hint_font: number }
 
-function Draw.metrics(q: Quad): Metrics
+-- Text sizes come from the window height, not from the glass's on-screen size: the glass sways,
+-- and a size per frame would load a font per frame until the overlay's font slots ran out
+-- (2026-12-18: that starved hotcofvie's fonts too). The glass is about 0.66 of the window tall.
+function Draw.metrics(q: Quad, vh: number?): Metrics
     local top = math.sqrt((q[3] - q[1]) ^ 2 + (q[4] - q[2]) ^ 2)
     local bottom = math.sqrt((q[5] - q[7]) ^ 2 + (q[6] - q[8]) ^ 2)
     local left = math.sqrt((q[7] - q[1]) ^ 2 + (q[8] - q[2]) ^ 2)
     local right = math.sqrt((q[5] - q[3]) ^ 2 + (q[6] - q[4]) ^ 2)
     local s = math.min((top + bottom) / 2 / Draw.PAGE_W, (left + right) / 2 / Draw.PAGE_H)
+    local fs = if vh then (vh * 0.66) / Draw.PAGE_H else s
     local rows = math.floor((Draw.PAGE_H - Draw.ROW_TOP - Draw.FOOT) / (Draw.ROW_H + 8))
     return {
         scale = s,
         rows_visible = rows,
-        row_font = math.max(12, math.floor(27 * s + 0.5)),
-        title_font = math.max(14, math.floor(40 * s + 0.5)),
-        detail_font = math.max(10, math.floor(22 * s + 0.5)),
-        hint_font = math.max(10, math.floor(20 * s + 0.5)),
+        row_font = math.max(12, math.floor(27 * fs + 0.5)),
+        title_font = math.max(14, math.floor(40 * fs + 0.5)),
+        detail_font = math.max(10, math.floor(22 * fs + 0.5)),
+        hint_font = math.max(10, math.floor(20 * fs + 0.5)),
     }
 end
 
@@ -205,9 +209,9 @@ end
 -- Draws one frame. Returns the scroll it used so the caller keeps it.
 function Draw.render(ui: any, o: RenderOpts): number
     local q = o.quad
-    local m = Draw.metrics(q)
-    local s = m.scale
     local vw, vh = ui.viewport_size()
+    local m = Draw.metrics(q, vh)
+    local s = m.scale
     -- thin bands: the slanted edges read as lines, not stairs
     fill_quad(ui, q, BG[1], BG[2], BG[3], 1, math.max(1, vh / 720))
 

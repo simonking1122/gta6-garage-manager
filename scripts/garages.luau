@@ -74,6 +74,7 @@ local phone_was_open = false
 local ticks_open = 0
 local quad: Draw.Quad? = nil
 local quad_key = ""
+local prop_why: string? = nil
 local quad_at = -10
 local fonts: { [string]: number | boolean } = {}
 local FONT_REGULAR = "garages/fonts/segoeui.ttf"
@@ -496,8 +497,12 @@ vise.on_tick(function(dt: number)
 
     -- where the glass is: the handset prop projected each tick, the measured quad when no prop is in hand
     local vw, vh = vise.ui.viewport_size()
-    local points = native:phone_points(Draw.GLASS_LOCAL)
+    local points, why = native:phone_points(Draw.GLASS_LOCAL)
     local tracked = if points then Draw.quad_from_points(points, vw, vh) else nil
+    if tracked == nil and why ~= nil and why ~= prop_why then
+        prop_why = why
+        log:log("glass: %s", why)
+    end
     if tracked then
         quad = tracked
         if quad_key ~= "prop" then
