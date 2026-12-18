@@ -214,7 +214,10 @@ per garage item.
 ### Garage names (Simon's decision 2026-12-18)
 
 Two garages have no name in Save Garage's tables: property 72254FB4 (2 spots, holds the '78 Tulip
-M-100 and '77 Manana) and 4B6DC92F (1 spot, empty). The plan budgets a small probe to pull
+M-100 and '77 Manana) and 4B6DC92F (1 spot, empty). Simon's in-game map names the first one
+**Thompson Court Garage** (map blip card: "Parking Full", '77 Manana, '78 Tulip M-100), so the
+catalog gets that name as an override now. The map card itself proves the game holds a display
+name and a car list per property, which is what the name probe below goes looking for. The plan budgets a small probe to pull
 property display names from the game (candidates: real-estate natives in MISC, text labels via
 `HUD::DOES_TEXT_LABEL_EXIST` / `VISE::_GET_TEXT_LABEL` from a label derived from the property
 id). If that works it becomes the primary name source with the catalog as fallback; if it fails
