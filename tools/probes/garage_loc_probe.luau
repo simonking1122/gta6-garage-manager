@@ -1,5 +1,9 @@
 --!strict
--- Probe 3: the game's real-estate records. Not shipped; install.ps1 removes it. NUMPAD3 runs it.
+-- Probe 4: which real-estate record is which garage? Probe 3 found the positions: every record
+-- lists its lots (64 bytes each: kind hash, unit hash, position at +16, heading at +32), and the
+-- vehicle lots are the parking spots. Nothing in them names the inventory's property id, so this
+-- pass asks for each record's activation hashes and owners, and for the owned-item lists.
+-- (Probe 3 header follows.) The game's real-estate records. Not shipped; install.ps1 removes it. NUMPAD3 runs it.
 -- Probe 2 showed MISC::_GET_REAL_ESTATE_HASHES gives 27 hashes (a different key space from the
 -- inventory's property ids) and that the per-estate natives return {pointer, count, element
 -- size}: entries are 16 bytes each, lots 64 bytes each, entry entities 4. This probe asks each
@@ -48,7 +52,7 @@ local function array_call(tag: string, name: string, id: number)
     say("C %s: bytes=%s count=%d size=%d", tag, hex(b, 0, 16), count, size)
     local at = addr_at(b, 0)
     if at ~= nil and count > 0 and count < 64 and size > 0 and size <= 256 then
-        local n = math.min(count * size, 512)
+        local n = math.min(count * size, 2048)
         local data = vise.memory.read(at, n)
         if data == nil then
             say("D %s unreadable at %s", tag, at)
@@ -58,14 +62,34 @@ local function array_call(tag: string, name: string, id: number)
     end
 end
 
-local function ptr_call(tag: string, name: string, id: number)
-    say("C %s: calling %s(%08X)", tag, name, id)
-    local ok, r = pcall(vise.native.call, name, "u32->u64", id)
-    say("C %s: ok=%s ret=%s", tag, tostring(ok), tostring(r))
-    if ok and type(r) == "string" then
-        local data = vise.memory.read(r :: string, 256)
+-- A pointer to a script array {?, count @8, capacity @12, element size @16, data pointer @0x20,
+-- inline data @0x28}: dumps the header, the inline elements and what the data pointer holds.
+local function list_call(tag: string, name: string, sig: string, ...: any)
+    say("C %s: calling %s", tag, name)
+    local res = { pcall(vise.native.call, name, sig, ...) }
+    say("C %s: ok=%s ret=%s", tag, tostring(res[1]), tostring(res[2]))
+    if not res[1] or type(res[2]) ~= "string" then
+        return
+    end
+    local head = vise.memory.read(res[2] :: string, 0x28)
+    if head == nil then
+        return
+    end
+    local count, size = buffer.readu32(head, 8), buffer.readu32(head, 16)
+    say("C %s: head=%s count=%d size=%d", tag, hex(head, 0, 0x28), count, size)
+    if count == 0 or count > 512 or size == 0 or size > 256 then
+        return
+    end
+    local n = math.min(count * size, 2048)
+    local inline = vise.memory.read(string.format("0x%X", (tonumber(res[2] :: string) :: number) + 0x28), n)
+    if inline ~= nil then
+        dump(tag .. ".inline", inline, n)
+    end
+    local at = addr_at(head, 0x20)
+    if at ~= nil then
+        local data = vise.memory.read(at, n)
         if data ~= nil then
-            dump(tag, data, 256)
+            dump(tag .. ".ptr", data, n)
         end
     end
 end
@@ -79,19 +103,37 @@ local status = "NUMPAD3: run (about a minute)"
 local function queue_estate(hash: number)
     local t = string.format("%08X", hash)
     steps[#steps + 1] = function()
-        array_call("entries:" .. t, "MISC::_GET_REAL_ESTATE_ENTRIES", hash)
-    end
-    steps[#steps + 1] = function()
         array_call("lots:" .. t, "MISC::_GET_REAL_ESTATE_LOTS", hash)
     end
     steps[#steps + 1] = function()
-        array_call("doors:" .. t, "MISC::_GET_ESTATE_ENTRY_ENTITIES", hash)
+        array_call("act:" .. t, "MISC::_GET_REAL_ESTATE_ACTIVATION_HASHES", hash)
     end
     steps[#steps + 1] = function()
-        array_call("guid:" .. t, "MISC::_GET_ESTATE_GUID", hash)
+        list_call("owners:" .. t, "MISC::_GET_ESTATE_OWNER_CHARACTERS", "u32->u64", hash)
+    end
+end
+
+local function queue_lists()
+    steps[#steps + 1] = function()
+        list_call("estateitems", "MISC::_GET_ALL_OWNED_ESTATE_ITEMS", "->u64")
     end
     steps[#steps + 1] = function()
-        ptr_call("data:" .. t, "MISC::_GET_ESTATE_ENTITY_DATA", hash)
+        list_call("playeritems", "MISC::_GET_PLAYER_OWNED_ITEMS", "->u64")
+    end
+    steps[#steps + 1] = function()
+        list_call("owned", "MISC::_GET_CURRENT_OWNED_ESTATES", "->u64")
+    end
+    steps[#steps + 1] = function()
+        local ok, char = pcall(vise.native.call, "PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0)
+        say("character ok=%s %s", tostring(ok), if ok and type(char) == "number" then string.format("%08X", char) else tostring(char))
+        if ok and type(char) == "number" then
+            steps[#steps + 1] = function()
+                list_call("charitems", "MISC::_GET_PERSCHAR_OWNED_ITEMS", "u32->u64", char)
+            end
+            steps[#steps + 1] = function()
+                list_call("charowned", "MISC::_GET_CURRENT_OWNED_ESTATES_FOR_CHARACTER", "u32->u64", char)
+            end
+        end
     end
 end
 
@@ -120,6 +162,7 @@ local function start()
         for i = 0, count - 1 do
             queue_estate(buffer.readu32(head, 0x28 + i * 4))
         end
+        queue_lists()
     end
 end
 
@@ -136,7 +179,7 @@ vise.on_tick(function(dt: number)
             status = string.format("running, %d steps left", #steps)
             if #steps == 0 then
                 status = "done, see vise.log"
-                say("probe 3 done")
+                say("probe 4 done")
             end
         end
         return
@@ -152,7 +195,7 @@ end)
 
 vise.ui.on_hud(function()
     vise.ui.draw_rect(20, 20, 460, 34, 0, 0, 0, 0.7, 4)
-    vise.ui.draw_text(30, 27, "locprobe 3  " .. status, 1, 1, 1, 1)
+    vise.ui.draw_text(30, 27, "locprobe 4  " .. status, 1, 1, 1, 1)
 end)
 
-say("probe 3 loaded; NUMPAD3 runs it")
+say("probe 4 loaded; NUMPAD3 runs it")
