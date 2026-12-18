@@ -15,7 +15,6 @@ export type Actions = {
     back: () -> (),
     refresh: () -> (),
     set_waypoint: (any) -> (),
-    save_location: (any) -> (),
 }
 export type ResultState = "moving" | "moved" | "unchanged" | "elsewhere" | "missing" | "refused"
 
@@ -79,8 +78,7 @@ function Screens.garages(m: any, a: Actions): { Row }
     return rows
 end
 
--- `location`: where the garage's door is, when known (catalog or saved in game); then a waypoint
--- can be set. Saving the player's own position is always offered.
+-- `location`: where the garage is, when the catalog knows it; then a waypoint can be set.
 function Screens.garage(g: any, a: Actions, location: any?): { Row }
     local rows: { Row } = {}
     for _, s in ipairs(g.spots) do
@@ -110,14 +108,6 @@ function Screens.garage(g: any, a: Actions, location: any?): { Row }
             end,
         }
     end
-    rows[#rows + 1] = {
-        kind = "action",
-        label = "Save location here",
-        detail = "stand at the garage door first",
-        on_select = function()
-            a.save_location(g)
-        end,
-    }
     return rows
 end
 

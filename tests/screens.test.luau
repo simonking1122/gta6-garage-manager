@@ -21,7 +21,7 @@ end
 local function actions()
     local calls = {}
     local a = {}
-    for _, name in ipairs({ "open_garage", "open_car", "open_move_to", "confirm", "do_move", "cancel", "back", "refresh", "set_waypoint", "save_location" }) do
+    for _, name in ipairs({ "open_garage", "open_car", "open_move_to", "confirm", "do_move", "cancel", "back", "refresh", "set_waypoint" }) do
         a[name] = function(...)
             calls[#calls + 1] = name
         end
@@ -68,7 +68,7 @@ H.run({
         local a, calls = actions()
         local g = garage_named(model(), "Garage (4 spots)")
         local rows = Screens.garage(g, a)
-        H.eq(labels(rows), { "Spot 1", "Spot 2", "Spot 3", "'32 Hustler", "Save location here" })
+        H.eq(labels(rows), { "Spot 1", "Spot 2", "Spot 3", "'32 Hustler" })
         H.eq(rows[1].kind, "info")
         H.eq(rows[1].detail, "empty")
         H.eq(rows[4].kind, "action")
@@ -80,20 +80,15 @@ H.run({
         local a, calls = actions()
         local g = garage_named(model(), "Garage (4 spots)")
         local rows = Screens.garage(g, a, { x = 1, y = 2, z = 3 })
-        H.eq(rows[#rows - 1].label, "Set waypoint")
-        H.eq(rows[#rows - 1].kind, "action")
-        H.eq(rows[#rows].label, "Save location here")
-        H.eq(rows[#rows].detail, "stand at the garage door first")
-        rows[#rows - 1].on_select()
+        H.eq(labels(rows), { "Spot 1", "Spot 2", "Spot 3", "'32 Hustler", "Set waypoint" })
+        H.eq(rows[#rows].kind, "action")
         rows[#rows].on_select()
-        H.eq(calls, { "set_waypoint", "save_location" })
+        H.eq(calls, { "set_waypoint" })
     end,
-    garage_rows_without_location_only_save = function()
+    garage_rows_without_location_have_no_waypoint = function()
         local a = actions()
         local g = garage_named(model(), "Garage (4 spots)")
-        local rows = Screens.garage(g, a, nil)
-        H.eq(rows[#rows].label, "Save location here")
-        H.eq(rows[#rows - 1].label, "'32 Hustler")
+        H.eq(labels(Screens.garage(g, a, nil)), { "Spot 1", "Spot 2", "Spot 3", "'32 Hustler" })
     end,
     car_rows = function()
         local a, calls = actions()

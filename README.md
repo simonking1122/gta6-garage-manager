@@ -36,6 +36,11 @@ Outdoor bays are listed but moves into them stay off until one supervised test p
 (`OUTDOOR_MOVES_ENABLED` at the top of `scripts/garages.luau`). The in-game checklist and its
 results live in `docs/superpowers/checks/`.
 
+A garage's screen ends with **Set waypoint** when the catalog knows where the garage is. The
+position is the garage's first parking spot, read once from the game's own real-estate records
+(see `docs/superpowers/checks/2026-12-estate-locations.md`). Garages the catalog cannot place yet
+have no such row.
+
 ## Back up your saves first
 
 The move writes the game's own inventory through its own natives, and the game saves it with your

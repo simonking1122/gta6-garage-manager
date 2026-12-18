@@ -19,7 +19,6 @@ export type Native = {
     control_pressed: (self: Native, hash: number) -> boolean,
     hold_off: (self: Native, hash: number) -> (),
     key_down: (self: Native, name: string) -> boolean,
-    player_coords: (self: Native) -> (number?, number?, number?),
     set_waypoint: (self: Native, x: number, y: number, z: number) -> boolean,
     phone_up: (self: Native) -> boolean,
     glass_key: (self: Native, aspect: string) -> string,
@@ -144,18 +143,6 @@ end
 function Mt.hold_off(self: Impl, hash: number)
     call(self, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, hash, true)
     call(self, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 2, hash, true)
-end
-
-function Mt.player_coords(self: Impl): (number?, number?, number?)
-    local ped = call(self, "PLAYER::PLAYER_PED_ID", "->h")
-    if ped == nil then
-        return nil, nil, nil
-    end
-    local x, y, z = call(self, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
-    if type(x) ~= "number" then
-        return nil, nil, nil
-    end
-    return x, y, z
 end
 
 -- The unpacked ABI (f32,f32,f32,i32): a packed v3 here is known to misfire on 1.0.2.1.

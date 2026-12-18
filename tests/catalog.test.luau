@@ -17,6 +17,20 @@ H.run({
     unnamed_known_kind = function() H.eq(Catalog.property_kind(0x4B6DC92F), "garage") end,
     unknown_kind = function() H.eq(Catalog.property_kind(0x00000099), "unknown") end,
     location_absent = function() H.eq(Catalog.location(0x00000099), nil) end,
+    del_rio_location_is_its_parking_spot = function()
+        -- the game's real-estate record 6EDEA84D, vehicle lot 0; Simon stood 4 m from it
+        local at = Catalog.location(0x03A8C82A)
+        H.eq(at ~= nil, true)
+        if at ~= nil then
+            H.eq({ at.x, at.y, at.z }, { -978.62, 1378.79, 3.83 })
+        end
+    end,
+    owned_named_garages_all_have_locations = function()
+        for _, id in ipairs({ 0x72254FB4, 0x3CE76600, 0xD11302F8, 0x4035403B, 0x6B73F22B, 0x846AE545, 0x7223969A,
+            0x1D2920C4, 0x25797657, 0x82398B06, 0x03A8C82A, 0x01C675FB, 0x3A65E599 }) do
+            H.eq(Catalog.location(id) ~= nil, true)
+        end
+    end,
     locations_table_exists = function() H.eq(type(Catalog.LOCATIONS), "table") end,
     capacities = function()
         H.eq(Catalog.GARAGE_CAPACITY[0xB614395B], 1)
