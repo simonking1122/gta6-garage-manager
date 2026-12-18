@@ -30,4 +30,15 @@ refused its arguments (`invalid_arg`).
 Result: `garages_input` holds the MENU family off every tick and reads d-pad up/down, X select, Y back,
 plus arrows/Enter/Backspace through `vise.input`. `garages_draw` draws inside the phone glass (the 16:9
 corners measured by hotcofvie, x scaled about the window's middle for other shapes) with Segoe UI copied
-from the machine's Windows fonts at install. Retest pending.
+from the machine's Windows fonts at install.
+
+Retest (same day): the page follows the handset prop (`_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND`, corners
+in the prop's metres projected with `GET_SCREEN_COORD_FROM_WORLD_COORD "v3,buf,buf->b"`; the sig
+`f32,f32,f32,buf,buf` crashes the game, write of null), corners calibrated by eye with the numpad and
+baked in. Square selects, Triangle backs, d-pad moves, no leak to the home grid. Found on the way:
+text sized per frame loaded a font per size until VISE's font slots ran out and starved hotcofvie's
+fonts (sizes now come from the window height); VISE's overlay claim does not stop the home grid
+(dropped); VISE sees no pad here (`pad false backend none`), so Cross/Circle cannot be read raw;
+Triangle is also vehicle exit, so FEFAB9B4 and CEFD9220 are held off too; a reload loses the home
+tile until the next home fill (re-asked every 20 s while the phone is up); VISE reloads on the driver
+file only, so install.ps1 stamps the build into it.
