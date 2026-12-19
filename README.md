@@ -32,8 +32,8 @@ it, 0 saves (VISE storage) and prints the values, 1 resets to the defaults.
 
 Screens: garages, then a garage's spots, then a car, then "Move to…", then a confirm screen. The
 move is applied by the game asynchronously; the result screen re-checks after 0.5 s and 2 s.
-Outdoor bays are listed but moves into them stay off until one supervised test passes
-(`OUTDOOR_MOVES_ENABLED` at the top of `scripts/garages.luau`). The in-game checklist and its
+Outdoor bays take moves too: the supervised test passed on 2026-12-18 (`OUTDOOR_MOVES_ENABLED` at
+the top of `scripts/garages.luau` turns them off again). The in-game checklist and its
 results live in `docs/superpowers/checks/`.
 
 A garage's screen ends with **Set waypoint** when the catalog knows where the garage is. The
@@ -66,7 +66,7 @@ in-game move on 2026-12-18 is `C:\Games\GTAVI\vodka-home\saves-backup-20261218-b
   the game's own label natives take pointers the app does not fabricate
   (`docs/superpowers/checks/2026-12-property-names.md`). An unknown garage shows as
   "Garage (n spots)".
-- Outdoor bays are listed; moves into them stay off until the supervised test passes.
+- Outdoor bays: one supervised move passed (penthouse bay). Other outdoor bays are untested.
 - The controller's Cross/Circle cannot be read while the phone's own controls are held off, so
   Square/Triangle select and back. VISE's own pad layer would read them raw, but it reports no pad on
   the development machine.

@@ -42,3 +42,20 @@ fonts (sizes now come from the window height); VISE's overlay claim does not sto
 Triangle is also vehicle exit, so FEFAB9B4 and CEFD9220 are held off too; a reload loses the home
 tile until the next home fill (re-asked every 20 s while the phone is up); VISE reloads on the driver
 file only, so install.ps1 stamps the build into it.
+
+## Outdoor bay test (Task 10, 2026-12-18 late)
+
+Local build with `OUTDOOR_MOVES_ENABLED = true`, saves backed up first
+(`C:\Games\GTAVI\vodka-home\saves-backup-20261218-before-outdoor-move`). Simon moved the '32 Hustler
+(guid ...F845BC56, not Homestead-tracked) from the 7th Ave Garage into the Billionaire penthouse
+outdoor bay, spot 1, from the app.
+
+- `garages:` log: `move: returned 120000 (invalid 0)`, then `move: recheck 1: moved`; the next read
+  shows the car in the outdoor bay.
+- In the world: Simon drove to the Pegassi Residences parking level and the Hustler is parked in a
+  marked bay there (screenshot in the session).
+- `homestead.log`: 88 new lines over the session, all about its own home d320f240 (doors, bay paint)
+  plus two routine parking lines for the car Simon was driving. No line names the Hustler, and none
+  is an error or refusal.
+
+Result: pass. Outdoor moves ship enabled.

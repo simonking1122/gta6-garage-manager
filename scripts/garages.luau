@@ -14,7 +14,7 @@ local Draw = require("garages_draw")
 local PhoneApp = require("phone_app")
 local GameUI = require("game_ui")
 
-local OUTDOOR_MOVES_ENABLED = false
+local OUTDOOR_MOVES_ENABLED = true
 local READ_STALE_S = 10
 local RECHECK_S = { 0.5, 2.0 }
 local CHARACTERS = { lucia = 0xD058819F, jason = 0x072B3FF4 }
