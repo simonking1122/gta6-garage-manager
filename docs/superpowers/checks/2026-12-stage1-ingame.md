@@ -84,3 +84,15 @@ game on 2026-12-18 in the first garage probe with exactly this signature, seated
 came back with the car's item guid, buffer A with an inventory id. The shipped call in
 `scripts/lib/garages_native.luau` (`player_vehicle_guid`) is the same call. The probe script itself
 was not kept.
+
+### Left for later (minor findings, not fixed)
+
+- The re-read before a move can change what was confirmed: a car already in the target garage gets
+  a same-garage re-slot. Refuse when source equals target.
+- The log records the outcome word after a move, not the car's parent guid after it.
+- Glass calibration (NUMPAD5 while the page is open) stays on until reload; NUMPAD1 resets saved
+  corners whenever the page is open.
+- Three native wrappers pass the ped handle without `handle_valid` (`phone_up` runs every tick).
+- Impound is excluded by catalog kind only, not by the impound garage items 46E1135F / 5919B7D0.
+- The glass fill loop is not clamped to the viewport (far-off quads are refused before it).
+- Cars under a container the catalog knows but the app does not model are left out of the list.
