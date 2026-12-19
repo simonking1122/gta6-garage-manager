@@ -43,6 +43,17 @@ H.run({
         local q = Draw.quad_from_points({ { 0.5, 0.2 }, { 0.7, 0.2 }, { 0.7, 0.8 }, { 0.5, 0.8 } }, 1000, 500)
         H.eq(q, { 500, 100, 700, 100, 700, 400, 500, 400 })
     end,
+    quad_from_points_refuses_a_corner_far_off_the_screen = function()
+        -- a corner behind the camera can come back as anything; a quad that tall would be filled band by band
+        H.eq(Draw.quad_from_points({ { 0.5, 0.2 }, { 0.7, 0.2 }, { 0.7, 1e9 }, { 0.5, 0.8 } }, 1000, 500), nil)
+        H.eq(Draw.quad_from_points({ { 0.5, 0.2 }, { 0.7, 0.2 }, { 0.7, math.huge }, { 0.5, 0.8 } }, 1000, 500), nil)
+        H.eq(Draw.quad_from_points({ { 0.5, 0.2 }, { -3, 0.2 }, { 0.7, 0.8 }, { 0.5, 0.8 } }, 1000, 500), nil)
+        H.eq(Draw.quad_from_points({ { 0 / 0, 0.2 }, { 0.7, 0.2 }, { 0.7, 0.8 }, { 0.5, 0.8 } }, 1000, 500), nil)
+    end,
+    quad_from_points_keeps_a_corner_just_off_the_edge = function()
+        local q = Draw.quad_from_points({ { -0.1, 0.2 }, { 0.7, 0.2 }, { 0.7, 1.2 }, { 0.5, 0.8 } }, 1000, 500)
+        H.eq(q ~= nil, true)
+    end,
     quad_from_points_refuses_missing_corner = function()
         H.eq(Draw.quad_from_points({ { 0.5, 0.2 }, nil, { 0.7, 0.8 }, { 0.5, 0.8 } }, 1000, 500), nil)
         H.eq(Draw.quad_from_points({ { 0.5, 0.2 }, { 0.7, 0.2 }, { 0.7, 0.8 } }, 1000, 500), nil)

@@ -59,3 +59,28 @@ outdoor bay, spot 1, from the app.
   is an error or refusal.
 
 Result: pass. Outdoor moves ship enabled.
+
+## Final review (2026-12-19)
+
+Whole-branch review found two driver faults, both reproduced by running the real driver against a
+stand-in for VISE and now pinned by `tests/driver_*.test.luau`:
+
+- Move pressed on a list older than 10 s, then the phone closed during the re-read: the move stayed
+  armed and the next Refresh sent it. Fixed: a dropped read drops the move waiting on it.
+- The list was read only once per script load, so a save reload or a refresh dropped by closing the
+  phone left the old list up. Fixed: every open reads again.
+
+Also fixed: `install.ps1` without git (a ZIP download), the property id on unnamed garage rows, slot
+reads for all 16 spots the model allows (a read is now 40 collections, about 0.7 s), and glass
+corners far off the screen.
+
+Not yet run in game: the build with these fixes. The natives and signatures are unchanged; only the
+number of slot reads per pass and when a read starts differ.
+
+### Signature record: the car the player sits in
+
+`ENTITY::_GET_INFO_FOR_ITEM_ON_ENTITY "h,buf,buf->"` (vehicle handle, two 64-byte buffers) ran in
+game on 2026-12-18 in the first garage probe with exactly this signature, seated in a car: buffer B
+came back with the car's item guid, buffer A with an inventory id. The shipped call in
+`scripts/lib/garages_native.luau` (`player_vehicle_guid`) is the same call. The probe script itself
+was not kept.

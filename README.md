@@ -65,8 +65,12 @@ in-game move on 2026-12-18 is `C:\Games\GTAVI\vodka-home\saves-backup-20261218-b
 - Property names come from a catalog (Save Garage's tables plus `tools/catalog_overrides.json`);
   the game's own label natives take pointers the app does not fabricate
   (`docs/superpowers/checks/2026-12-property-names.md`). An unknown garage shows as
-  "Garage (n spots)".
+  "Garage (n spots)" with its property id in the row's detail.
 - Outdoor bays: one supervised move passed (penthouse bay). Other outdoor bays are untested.
+- Moves were tested with the player away from both garages. A move made while standing at the
+  source or target garage is untested.
+- The list is read again every time the app opens and before a move from a list older than 10 s.
+  A save loaded with the page open shows the old list until Refresh or the next open.
 - The controller's Cross/Circle cannot be read while the phone's own controls are held off, so
   Square/Triangle select and back. VISE's own pad layer would read them raw, but it reports no pad on
   the development machine.
@@ -85,6 +89,10 @@ in-game move on 2026-12-18 is `C:\Games\GTAVI\vodka-home\saves-backup-20261218-b
 powershell -ExecutionPolicy Bypass -File tools/get-luau.ps1   # once: Luau CLI into tools/luau/
 powershell -ExecutionPolicy Bypass -File tests/run.ps1
 ```
+
+`tests/driver_*.test.luau` run the real driver against a stand-in for VISE (`tests/driver/`).
+`tests/test_install.ps1` installs from a copy without git into a temp folder (needs a VISE install
+for its two bundled libraries).
 
 Pure modules run under the Luau CLI with no game (tests/stage.ps1 copies scripts/lib into tests/_stage with `require("name")` rewritten to `require("./name")`, since VISE takes bare names and the CLI needs a prefix). The native adapter and the driver are checked
 in game with the checklist in the plan.

@@ -239,7 +239,7 @@ end
 
 function Tree.default_slots(joaat: (string) -> number): { number }
     local out = { Tree.SLOT_PROPERTY, Tree.SLOT_CONTAINER, Tree.SLOT_AMBIENT, Tree.SLOT_GARAGE }
-    for i = 0, 7 do
+    for i = 0, Tree.MAX_SPOTS - 1 do
         out[#out + 1] = joaat("slotid_vehicle_" .. i)
     end
     return out

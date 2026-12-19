@@ -47,6 +47,26 @@ local function find(rows: { any }, label: string): any
 end
 
 H.run({
+    unnamed_garage_row_carries_its_property_id = function()
+        local a = (actions() :: any)
+        local rows = Screens.garages(model(), a)
+        local found = nil
+        for _, r in ipairs(rows) do
+            if r.label == "Garage (4 spots)" then
+                found = r
+            end
+        end
+        H.eq(found ~= nil, true)
+        H.eq(string.find((found :: any).detail, "property BA1CA319", 1, true) ~= nil, true)
+    end,
+    named_garage_row_has_no_property_id = function()
+        local a = (actions() :: any)
+        for _, r in ipairs(Screens.garages(model(), a)) do
+            if r.label == "Thompson Court Garage" then
+                H.eq(string.find(r.detail, "property", 1, true), nil)
+            end
+        end
+    end,
     garages_rows = function()
         local a, calls = actions()
         local rows = Screens.garages(model(), a)
@@ -168,7 +188,7 @@ H.run({
             spots = { { index = 0, slot = 0x2255FA35, car = { guid = "X", item = 0x12345678, name = Catalog.car_name(0x12345678), parent = "G", slot = 0x2255FA35 } } } }
         local m: any = { garages = { g }, loose = {}, cars = 1 }
         local rows = Screens.garages(m, a)
-        H.eq(rows[1].detail, "1/1 · Car 12345678")
+        H.eq(rows[1].detail, "1/1 · Car 12345678 · property 00000099")
         local crow = Screens.garage(g, a)[1]
         H.eq(crow.label, "Car 12345678")
         local car_rows = Screens.car(g.spots[1].car, g, a)

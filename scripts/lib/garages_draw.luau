@@ -36,11 +36,19 @@ Draw.GLASS_LOCAL = {
 
 -- Four projected corners (normalised screen x, y, in GLASS_LOCAL order) to a pixel quad; nil when
 -- any corner is missing.
+-- how far outside the screen (in screens) a glass corner may sit before the quad is refused
+Draw.OFFSCREEN_LIMIT = 2
+
 function Draw.quad_from_points(points: { { number }? }, vw: number, vh: number): Quad?
     local q = {}
     for i = 1, 4 do
         local p = points[i]
         if p == nil or #p < 2 then
+            return nil
+        end
+        -- a corner behind the camera or off the map can come back as anything; the glass is filled
+        -- band by band, so a quad that reaches far off the screen is refused (NaN fails both tests)
+        if not (math.abs(p[1]) <= Draw.OFFSCREEN_LIMIT and math.abs(p[2]) <= Draw.OFFSCREEN_LIMIT) then
             return nil
         end
         q[2 * i - 1] = p[1] * vw

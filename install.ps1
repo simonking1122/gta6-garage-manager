@@ -24,7 +24,11 @@ foreach ($f in Get-ChildItem (Join-Path $root "scripts\lib\garages_*.luau")) {
 Copy-Item (Join-Path $root "scripts\garages\icon.png") (Join-Path $GameScripts "garages\")
 $copied += "garages\icon.png"
 $build = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
-$rev = & git -C $root rev-parse --short HEAD 2>$null
+# the commit too, when this is a git checkout and git is installed; a ZIP download has neither
+$rev = $null
+if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $root ".git"))) {
+    try { $rev = & git -C $root rev-parse --short HEAD 2>$null } catch { $rev = $null }
+}
 if ($rev) { $build = "$rev $build" }
 $driver = Get-Content (Join-Path $root "scripts\garages.luau") -Raw
 [IO.File]::WriteAllText((Join-Path $GameScripts "garages.luau"), $driver.Replace("@BUILD@", $build), (New-Object Text.UTF8Encoding $false))

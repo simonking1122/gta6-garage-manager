@@ -45,6 +45,12 @@ local function free_spot(g: any): any
     return nil
 end
 
+-- Catalog fallback names for garages look like "Garage (3 spots)"; two of those are told apart by
+-- the property id in the detail.
+local function unnamed_garage(g: any): boolean
+    return string.match(g.name, "^Garage %(%d+ spots?%)$") ~= nil or g.name == "Garage"
+end
+
 -- Catalog fallback names look like "Car 1A2B3C4D"; those rows also carry the item id in detail.
 local function unknown_item(car: any): boolean
     return string.match(car.name, "^Car %x%x%x%x%x%x%x%x$") ~= nil
@@ -60,7 +66,7 @@ function Screens.garages(m: any, a: Actions): { Row }
         rows[#rows + 1] = {
             kind = "action",
             label = garage_label(garage),
-            detail = occupancy(garage) .. " · " .. car_list(garage),
+            detail = occupancy(garage) .. " · " .. car_list(garage) .. (if unnamed_garage(garage) then string.format(" · property %08X", garage.property) else ""),
             on_select = function()
                 a.open_garage(garage)
             end,

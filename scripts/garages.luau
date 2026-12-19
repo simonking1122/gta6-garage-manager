@@ -328,7 +328,7 @@ local function on_back()
     elseif screen == "confirm" then
         screen = "move_to"
     elseif screen == "result" then
-        if pending ~= nil then
+        if pending ~= nil or move_then_read then
             return -- wait for the move to settle
         end
         screen = "garages"
@@ -352,9 +352,9 @@ local function open_app()
         end
     end
     input:settle()
-    if model == nil then
-        request_read()
-    end
+    -- every open reads again: a save reload, a car parked by hand, or a refresh dropped by closing
+    -- the phone would otherwise leave the old list up. The old list shows until the read lands.
+    request_read()
     render()
 end
 
@@ -466,6 +466,8 @@ local function abort_read(why: string)
     end
     reading = false
     collector = nil
+    -- a move that was waiting on this read dies with it: it must never fire from a later read
+    move_then_read = false
 end
 
 -- the move ----------------------------------------------------------------------------------

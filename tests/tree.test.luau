@@ -86,6 +86,18 @@ H.run({
         H.eq(outdoor.property_kind, "safehouse")
         H.eq((Tree.free_spot(outdoor) :: any).index, 0)
     end,
+    default_slots_cover_every_spot_the_model_allows = function()
+        local slots = Tree.default_slots(H.joaat)
+        local want = H.joaat("slotid_vehicle_" .. (Tree.MAX_SPOTS - 1))
+        local found = false
+        for _, s in ipairs(slots) do
+            if s == want then
+                found = true
+            end
+        end
+        H.eq(found, true)
+        H.eq(#slots, 4 + Tree.MAX_SPOTS)
+    end,
     four_spot_capacity = function()
         local g = garage_named(model(), "Garage (4 spots)")
         H.eq(g.capacity, 4)
